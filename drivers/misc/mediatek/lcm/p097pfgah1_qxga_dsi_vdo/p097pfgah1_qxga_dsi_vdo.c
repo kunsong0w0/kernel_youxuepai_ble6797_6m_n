@@ -14,9 +14,10 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/gpio.h>
-#include <linux/regulator/consumer.h>
 #include <linux/delay.h>
-#include <linux/i2c.h>
+#include <linux/of_gpio.h>
+#include <linux/platform_device.h>
+#include <mt-plat/mt_boot_common.h>
 #else
 #include <platform/mt_gpio.h>
 #include <platform/mt_pmic.h>
@@ -27,12 +28,14 @@
 
 #define FRAME_WIDTH  (1536)
 #define FRAME_HEIGHT (2048)
+#define LCM_ID_NAME "p097pfgah1_qxga_dsi_vdo"
 
 #define REGFLAG_DELAY        0xFC
 #define REGFLAG_END_OF_TABLE 0xFD
 
 extern int dio5632_write_byte(u8 reg, u8 val);
 extern int dio5632_read_byte(u8 reg);
+extern unsigned int upmu_get_rgs_chrdet(void);
 
 /* --------------------------------------------------------------------------- */
 /* Local Variables */
@@ -53,11 +56,17 @@ static LCM_UTIL_FUNCS lcm_util = {0};
 #define dsi_set_cmdq_V2(cmd, count, ppara, force_update) \
         lcm_util.dsi_set_cmdq_V2(cmd, count, ppara, force_update)
 
-/* GPIO / Regulator */
-static unsigned int GPIO_LCD_V18_EN;
-static unsigned int GPIO_EDP_LCM_PWR_EN;
-static struct regulator *lcm_vgp3;
-static struct regulator *lcm_pullup_reg;
+/*
+ * GPIO names and use are recovered from the stock kernel platform probe and
+ * suspend/resume paths. Keep these signed so a negative DT lookup result
+ * cannot turn into a large, apparently valid GPIO number.
+ */
+static int gpio_lcd_it_rst_en = -EINVAL;
+static int gpio_lcd_rst_en = -EINVAL;
+static int gpio_lcd_bias_en = -EINVAL;
+static int gpio_lcd_pwr_en = -EINVAL;
+static bool lcm_is_p097;
+static bool lcm_suspended;
 
 /* --------------------------------------------------------------------------- */
 /* LCM Setting Table */
@@ -268,43 +277,19 @@ static void lcm_get_params(LCM_PARAMS *params)
     params->dsi.cont_clock = 1;
 }
 
-/* --------------------------------------------------------------------------- */
-/* Power Control */
-/* --------------------------------------------------------------------------- */
-static void lcm_init_power(void)
+static void lcm_set_gpio_output(int gpio, int value)
 {
-    int ret = 0;
+    int ret;
 
-    pr_warn("[Kernel/LCM] lcm_init_power() enter\n");
-
-#ifndef BUILD_LK
-    lcm_vgp3 = regulator_get(NULL, "ldo_vgp3");
-    if (IS_ERR(lcm_vgp3))
-        pr_err("regulator_get(ldo_vgp3) failed!\n");
-    else {
-        ret = regulator_set_voltage(lcm_vgp3, 1800000, 1800000);
-        if (ret)
-            pr_err("set_voltage(ldo_vgp3) failed! ret=%d\n", ret);
-        ret = regulator_enable(lcm_vgp3);
-        if (ret)
-            pr_err("enable(ldo_vgp3) failed! ret=%d\n", ret);
+    if (!gpio_is_valid(gpio)) {
+        pr_err("[Kernel/LCM] invalid GPIO %d\n", gpio);
+        return;
     }
 
-    lcm_pullup_reg = regulator_get(NULL, "lcm_pullup_reg");
-    if (IS_ERR(lcm_pullup_reg))
-        pr_err("regulator_get(lcm_pullup_reg) failed!\n");
-    else {
-        regulator_set_voltage(lcm_pullup_reg, 3300000, 3300000);
-        ret = regulator_enable(lcm_pullup_reg);
-        if (ret)
-            pr_err("enable(lcm_pullup_reg) failed! ret=%d\n", ret);
-    }
-
-    gpio_request(GPIO_LCD_V18_EN, "GPIO_LCD_V18_EN");
-    gpio_direction_output(GPIO_LCD_V18_EN, 1);
-    gpio_request(GPIO_EDP_LCM_PWR_EN, "gpio_edp_lcm_pwr_en");
-    gpio_direction_output(GPIO_EDP_LCM_PWR_EN, 1);
-#endif
+    ret = gpio_direction_output(gpio, value);
+    if (ret)
+        pr_err("[Kernel/LCM] GPIO%d output %d failed: %d\n",
+               gpio, value, ret);
 }
 
 /* --------------------------------------------------------------------------- */
@@ -338,82 +323,163 @@ static void lcm_dio5632_enable(void)
     LCM_MDELAY(30);
 }
 
-static void lcm_dio5632_disable(void)
-{
-    /*
-     * Do not write 0x00 to DIO5632 registers 0x00/0x01 here.
-     * PDF evidence: those registers program +/-4.0V, not rail disable.
-     * kernel.elf suspend instead sends DCS suspend and powers GPIO rails down.
-     */
-    pr_info("[Kernel/LCM] DIO5632 bias rails are disabled by panel power GPIOs\n");
-}
-
-static void lcm_suspend_power(void)
-{
-    pr_warn("[Kernel/LCM] lcm_suspend_power() enter\n");
-#ifndef BUILD_LK
-    gpio_set_value(GPIO_LCD_V18_EN, 0);
-    gpio_set_value(GPIO_EDP_LCM_PWR_EN, 0);
-    if (lcm_pullup_reg)
-        regulator_disable(lcm_pullup_reg);
-    if (lcm_vgp3)
-        regulator_disable(lcm_vgp3);
-#endif
-}
-
-static void lcm_resume_power(void)
-{
-    pr_warn("[Kernel/LCM] lcm_resume_power() enter\n");
-    lcm_init_power();
-}
-
 /* --------------------------------------------------------------------------- */
 /* LCM Initialization */
 /* --------------------------------------------------------------------------- */
 static void lcm_init(void)
 {
     pr_warn("[Kernel/LCM] lcm_init() enter\n");
-    lcm_dio5632_enable();
-    SET_RESET_PIN(1);
-    LCM_MDELAY(10);
-    SET_RESET_PIN(0);
-    LCM_MDELAY(10);
-    SET_RESET_PIN(1);
-    LCM_MDELAY(20);
-
-    push_table(lcm_initialization_setting,
-               sizeof(lcm_initialization_setting) / sizeof(struct LCM_setting_table),
-               1);
+    /*
+     * The bootloader has already initialized the panel. The stock kernel
+     * callback only clears its suspend state here.
+     */
+    lcm_suspended = false;
 }
 
 static void lcm_suspend(void)
 {
     pr_warn("[Kernel/LCM] lcm_suspend() enter\n");
+    lcm_suspended = true;
+
+    if (get_boot_mode() == RECOVERY_BOOT) {
+        pr_info("[Kernel/LCM] skip suspend in recovery boot\n");
+        return;
+    }
+
+    if (upmu_get_rgs_chrdet()) {
+        pr_info("[Kernel/LCM] charger detected, skip suspend\n");
+        return;
+    }
 
     push_table(lcm_suspend_setting,
                sizeof(lcm_suspend_setting) / sizeof(struct LCM_setting_table),
                1);
-
-    lcm_dio5632_disable();
+    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
+    LCM_MDELAY(20);
+    lcm_set_gpio_output(gpio_lcd_pwr_en, 0);
+    LCM_MDELAY(100);
+    lcm_set_gpio_output(gpio_lcd_bias_en, 0);
+    LCM_MDELAY(20);
 }
-
 
 static void lcm_resume(void)
 {
-    lcm_init();
+    pr_warn("[Kernel/LCM] lcm_resume() enter\n");
+    lcm_suspended = false;
+
+    if (get_boot_mode() == RECOVERY_BOOT) {
+        pr_info("[Kernel/LCM] skip resume in recovery boot\n");
+        return;
+    }
+
+    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
+    LCM_MDELAY(10);
+    lcm_set_gpio_output(gpio_lcd_pwr_en, 1);
+    LCM_MDELAY(30);
+    lcm_set_gpio_output(gpio_lcd_rst_en, 1);
+    LCM_MDELAY(10);
+    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
+    LCM_MDELAY(10);
+    lcm_set_gpio_output(gpio_lcd_rst_en, 1);
+    LCM_MDELAY(30);
+    lcm_set_gpio_output(gpio_lcd_bias_en, 1);
+    LCM_MDELAY(10);
+
+    lcm_dio5632_enable();
+    push_table(lcm_initialization_setting,
+               sizeof(lcm_initialization_setting) /
+               sizeof(struct LCM_setting_table),
+               1);
 }
+
+void open_lcm_pwr_en(void)
+{
+    if (get_boot_mode() == RECOVERY_BOOT || !lcm_is_p097)
+        return;
+
+    lcm_set_gpio_output(gpio_lcd_pwr_en, 1);
+    LCM_MDELAY(10);
+}
+EXPORT_SYMBOL(open_lcm_pwr_en);
+
+static int lcm_request_gpio(struct device *dev, const char *property,
+                            const char *label, int *gpio)
+{
+    int ret;
+
+    *gpio = of_get_named_gpio(dev->of_node, property, 0);
+    if (!gpio_is_valid(*gpio)) {
+        dev_err(dev, "invalid %s GPIO: %d\n", property, *gpio);
+        return *gpio < 0 ? *gpio : -EINVAL;
+    }
+
+    ret = devm_gpio_request(dev, *gpio, label);
+    if (ret)
+        dev_err(dev, "failed to request %s GPIO%d: %d\n",
+                property, *gpio, ret);
+
+    return ret;
+}
+
+static int p097pfgah1_lcm_probe(struct platform_device *pdev)
+{
+    int ret;
+
+    ret = lcm_request_gpio(&pdev->dev, "gpio_edp_lcm_rst_en",
+                           "GPIO_LCD_IT_RST_EN", &gpio_lcd_it_rst_en);
+    if (ret)
+        return ret;
+    ret = lcm_request_gpio(&pdev->dev, "gpio_lcm_rst_en",
+                           "GPIO_LCD_RST_EN", &gpio_lcd_rst_en);
+    if (ret)
+        return ret;
+    ret = lcm_request_gpio(&pdev->dev, "gpio_lcm_bias_en",
+                           "GPIO_LCD_BIAS_EN", &gpio_lcd_bias_en);
+    if (ret)
+        return ret;
+    ret = lcm_request_gpio(&pdev->dev, "gpio_lcm_pwr_en",
+                           "GPIO_LCD_PWR_EN", &gpio_lcd_pwr_en);
+    if (ret)
+        return ret;
+
+    lcm_set_gpio_output(gpio_lcd_it_rst_en, 0);
+    lcm_is_p097 = true;
+    dev_info(&pdev->dev, "P097PFGAH1 panel GPIOs initialized\n");
+    return 0;
+}
+
+static const struct of_device_id p097pfgah1_lcm_of_match[] = {
+    { .compatible = "mediatek,mt6797-lcm" },
+    {}
+};
+MODULE_DEVICE_TABLE(of, p097pfgah1_lcm_of_match);
+
+static struct platform_driver p097pfgah1_lcm_platform_driver = {
+    .probe = p097pfgah1_lcm_probe,
+    .driver = {
+        .name = LCM_ID_NAME,
+        .owner = THIS_MODULE,
+        .of_match_table = p097pfgah1_lcm_of_match,
+    },
+};
+
+static int __init p097pfgah1_lcm_platform_init(void)
+{
+    return platform_driver_register(&p097pfgah1_lcm_platform_driver);
+}
+late_initcall(p097pfgah1_lcm_platform_init);
 
 /* --------------------------------------------------------------------------- */
 /* LCM Driver Structure */
 /* --------------------------------------------------------------------------- */
 LCM_DRIVER p097pfgah1_qxga_dsi_vdo_lcm_drv = {
-    .name = "p097pfgah1_qxga_dsi_vdo",
+    .name = LCM_ID_NAME,
     .set_util_funcs = lcm_set_util_funcs,
     .get_params = lcm_get_params,
     .init = lcm_init,
     .suspend = lcm_suspend,
     .resume = lcm_resume,
-    .init_power = lcm_init_power,
-    .suspend_power = lcm_suspend_power,
-    .resume_power = lcm_resume_power,
 };
+
+MODULE_DESCRIPTION("P097PFGAH1 QXGA DSI panel driver");
+MODULE_LICENSE("GPL");
