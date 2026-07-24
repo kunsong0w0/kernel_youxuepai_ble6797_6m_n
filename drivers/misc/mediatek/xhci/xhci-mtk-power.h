@@ -36,6 +36,13 @@ extern void bq25890_set_boost_ilim(unsigned int val);
 extern void bq25890_otg_en(unsigned int val);
 #endif
 
+#ifdef CONFIG_MTK_BQ24296_SUPPORT
+extern void bq24296_set_otg_config(unsigned int val);
+extern void bq24296_set_boostv(unsigned int val);
+extern void bq24296_set_boost_lim(unsigned int val);
+extern void bq24296_set_en_hiz(unsigned int val);
+#endif
+
 #ifdef CONFIG_MTK_OTG_PMIC_BOOST_5V
 extern unsigned int pmic_read_interface(unsigned int RegNum, unsigned int *val, unsigned int MASK, unsigned int SHIFT);
 extern unsigned int pmic_config_interface(unsigned int RegNum, unsigned int val, unsigned int MASK, unsigned int SHIFT);
@@ -48,6 +55,7 @@ extern int set_chr_enable_otg(unsigned int enable);
 
 
 #if defined(CONFIG_MTK_BQ25896_SUPPORT) \
+	|| defined(CONFIG_MTK_BQ24296_SUPPORT) \
 	|| defined(CONFIG_MTK_OTG_PMIC_BOOST_5V)
 #define MTK_OTG_BOOST_5V_SUPPORT
 #endif
