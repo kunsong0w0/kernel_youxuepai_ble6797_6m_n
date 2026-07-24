@@ -34,6 +34,9 @@ LCM_DSI_MODE_CON lcm_dsi_mode;
 #endif
 
 LCM_DRIVER *lcm_driver_list[] = {
+#if defined(P097PFGAH1_QXGA_DSI_VDO)
+    &p097pfgah1_qxga_dsi_vdo_lcm_drv,
+#endif
 #if defined(FT8716_FHD_DSI_CMD_SHIFT5ME)
 	&ft8716_fhd_dsi_cmd_shift5me_lcm_drv,
 #endif
