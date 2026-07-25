@@ -119,10 +119,14 @@ struct disp_caps_info_alps030 {
 
 #define DISP_IOCTL_GET_SESSION_INFO_ALPS030 \
 	DISP_IOW(208, struct disp_session_info_alps030)
+#define DISP_IOCTL_GET_PRESENT_FENCE_ALPS030 \
+	DISP_IOW(216, disp_present_fence)
 #define DISP_IOCTL_GET_IS_DRIVER_SUSPEND_ALPS030 \
 	DISP_IOW(217, unsigned int)
 #define DISP_IOCTL_GET_DISPLAY_CAPS_ALPS030 \
 	DISP_IOW(218, struct disp_caps_info_alps030)
+#define DISP_IOCTL_FRAME_CONFIG_ALPS030 \
+	DISP_IOW(220, disp_session_output_config)
 
 /* #define NO_PQ_IOCTL */
 
@@ -1794,7 +1798,9 @@ long mtk_disp_mgr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return _ioctl_trigger_session(arg);
 		}
 	case DISP_IOCTL_GET_PRESENT_FENCE:
+	case DISP_IOCTL_GET_PRESENT_FENCE_ALPS030:
 		{
+			BUILD_BUG_ON(DISP_IOCTL_GET_PRESENT_FENCE_ALPS030 != 0x400c4fd8);
 			/* return _ioctl_prepare_buffer(arg, PREPARE_PRESENT_FENCE); */
 			return _ioctl_prepare_present_fence(arg);
 		}
@@ -1848,6 +1854,8 @@ long mtk_disp_mgr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return _ioctl_set_output_buffer(arg);
 		}
 	case DISP_IOCTL_FRAME_CONFIG:
+	case DISP_IOCTL_FRAME_CONFIG_ALPS030:
+		BUILD_BUG_ON(DISP_IOCTL_FRAME_CONFIG_ALPS030 != 0x40584fdc);
 		return _ioctl_frame_config(arg);
 	case DISP_IOCTL_GET_LCMINDEX:
 		{
