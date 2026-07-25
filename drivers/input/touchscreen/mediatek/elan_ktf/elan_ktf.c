@@ -2347,17 +2347,26 @@ static void elan_ktf_ts_report_data(struct i2c_client *client, uint8_t *buf)
 	
 		if(buf[13]==0x1)
 		{
-			
-			ELAN_DEBUG("[elan] pen KEY_APPSELECT down! \n");
-			elan_key_flag=KEY_APPSELECT;
-			input_report_key(idev, KEY_APPSELECT, 1);
+
+			ELAN_DEBUG("[elan] pen KEY_MENU down! \n");
+			elan_key_flag=KEY_MENU;
+			input_report_key(idev, KEY_MENU, 1);
 			input_sync(idev);
 			return;
 		}
 		else if(buf[13]==0x2)
 		{
-			
-			ELAN_DEBUG("[elan]pen KEY_BACK down! \n");
+
+			ELAN_DEBUG("[elan] pen KEY_HOMEPAGE down! \n");
+			elan_key_flag=KEY_HOMEPAGE;
+			input_report_key(idev, KEY_HOMEPAGE, 1);
+			input_sync(idev);
+			return;
+		}
+		else if(buf[13]==0x4)
+		{
+
+			ELAN_DEBUG("[elan] pen KEY_BACK down! \n");
 			elan_key_flag=KEY_BACK;
 			input_report_key(idev, KEY_BACK, 1);
 			input_sync(idev);
@@ -2547,15 +2556,23 @@ static void elan_ktf_ts_report_data(struct i2c_client *client, uint8_t *buf)
         if (buf[62] == 0){
 			if(buf[63]==0x1)
 			{
-				ELAN_DEBUG("[elan] KEY_APPSELECT down! \n");
-				elan_key_flag=KEY_APPSELECT;
-				input_report_key(idev, KEY_APPSELECT, 1);
+				ELAN_DEBUG("[elan] KEY_MENU down! \n");
+				elan_key_flag=KEY_MENU;
+				input_report_key(idev, KEY_MENU, 1);
 				input_sync(idev);
 				return;
 			}
 			else if(buf[63]==0x2)
 			{
-				ELAN_DEBUG("[elan] KEY_BCAK down! \n");
+				ELAN_DEBUG("[elan] KEY_HOMEPAGE down! \n");
+				elan_key_flag=KEY_HOMEPAGE;
+				input_report_key(idev, KEY_HOMEPAGE, 1);
+				input_sync(idev);
+				return;
+			}
+			else if(buf[63]==0x4)
+			{
+				ELAN_DEBUG("[elan] KEY_BACK down! \n");
 				elan_key_flag=KEY_BACK;
 				input_report_key(idev, KEY_BACK, 1);
 				input_sync(idev);
@@ -2913,6 +2930,8 @@ static int elan_ktf_ts_probe(struct i2c_client *client,
 	input_set_capability(tpd->dev,EV_KEY,KEY_F23);
 	input_set_capability(tpd->dev,EV_KEY,KEY_F24);
 	set_bit(KEY_BACK, tpd->dev->keybit);
+	set_bit(KEY_HOMEPAGE, tpd->dev->keybit);
+	set_bit(KEY_MENU, tpd->dev->keybit);
 	set_bit(KEY_APPSELECT, tpd->dev->keybit);
 	set_bit(KEY_POWER, tpd->dev->keybit);
 	//delete XWQYHWSYY-24 by qiang.xue 20171207 start
