@@ -1668,6 +1668,25 @@ status = "okay";
 };
 
 /* SCP DVFS GPIO end */
+/*
+ * DA9214 VPROC buck.
+ *
+ * The stock LK adds this child to I2C6 at boot.  Keep it in the board DTS as
+ * well so a compiled DTB does not depend on that runtime mutation.
+ */
+&i2c6 {
+	#address-cells = <1>;
+	#size-cells = <0>;
+	clock-frequency = <3400000>;
+	mediatek,use-push-pull;
+
+	vproc_buck@68 {
+		compatible = "mediatek,vproc_buck";
+		reg = <0x68>;
+		status = "okay";
+	};
+};
+
 /* DA9214 GPIO Start */
 &ext_buck_vproc {
 	pinctrl-names = "da9214_gpio_default";
