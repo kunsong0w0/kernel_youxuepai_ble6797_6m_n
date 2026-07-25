@@ -117,6 +117,25 @@ struct disp_caps_info_alps030 {
 	unsigned int rsz_in_res_list[RSZ_RES_LIST_NUM][2];
 };
 
+struct layer_config_alps030 {
+	unsigned int ovl_id;
+	DISP_FORMAT src_fmt;
+	unsigned int dst_offset_x;
+	unsigned int dst_offset_y;
+	unsigned int dst_width;
+	unsigned int dst_height;
+	int ext_sel_layer;
+};
+
+struct disp_layer_info_alps030 {
+	struct layer_config_alps030 __user *input_config[2];
+	int disp_mode[2];
+	int layer_num[2];
+	int gles_head[2];
+	int gles_tail[2];
+	int hrt_num;
+};
+
 #define DISP_IOCTL_GET_SESSION_INFO_ALPS030 \
 	DISP_IOW(208, struct disp_session_info_alps030)
 #define DISP_IOCTL_GET_PRESENT_FENCE_ALPS030 \
@@ -127,6 +146,8 @@ struct disp_caps_info_alps030 {
 	DISP_IOW(218, struct disp_caps_info_alps030)
 #define DISP_IOCTL_FRAME_CONFIG_ALPS030 \
 	DISP_IOW(220, disp_session_output_config)
+#define DISP_IOCTL_QUERY_VALID_LAYER_ALPS030 \
+	DISP_IOW(221, struct disp_layer_info_alps030)
 
 /* #define NO_PQ_IOCTL */
 
@@ -1654,6 +1675,79 @@ int _ioctl_query_valid_layer(unsigned long arg)
 	return ret;
 }
 
+static int _ioctl_query_valid_layer_alps030(unsigned long arg)
+{
+	struct disp_layer_info_alps030 old_info;
+	struct layer_config_alps030 *old_layers;
+	void __user *argp = (void __user *)arg;
+	int disp_idx;
+	int layer_idx;
+
+	BUILD_BUG_ON(sizeof(struct layer_config_alps030) != 28);
+	BUILD_BUG_ON(sizeof(old_info) != 56);
+	BUILD_BUG_ON(DISP_IOCTL_QUERY_VALID_LAYER_ALPS030 != 0x40384fdd);
+
+	if (copy_from_user(&old_info, argp, sizeof(old_info))) {
+		DISPERR("[FB]: copy_from_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	/*
+	 * ALPS030 has no src_width, src_height or layer_caps fields, so it
+	 * cannot be passed to the newer HRT calculator without overrunning
+	 * the userspace layer array.  Use the conservative, valid fallback:
+	 * compose every layer with GLES and scan it out as one OVL layer.
+	 *
+	 * TODO: port the exact ALPS030 HRT calculation if mixed hardware
+	 * overlay/GLES composition is needed for performance.
+	 */
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		if (old_info.layer_num[disp_idx] < 0 ||
+		    old_info.layer_num[disp_idx] > MAX_OVL_CONFIG)
+			return -EINVAL;
+
+		if (!old_info.layer_num[disp_idx]) {
+			old_info.gles_head[disp_idx] = -1;
+			old_info.gles_tail[disp_idx] = -1;
+			continue;
+		}
+
+		if (!old_info.input_config[disp_idx])
+			return -EINVAL;
+
+		old_layers = kcalloc(old_info.layer_num[disp_idx],
+			sizeof(*old_layers), GFP_KERNEL);
+		if (!old_layers)
+			return -ENOMEM;
+
+		if (copy_from_user(old_layers, old_info.input_config[disp_idx],
+		    sizeof(*old_layers) * old_info.layer_num[disp_idx])) {
+			kfree(old_layers);
+			return -EFAULT;
+		}
+
+		old_info.gles_head[disp_idx] = 0;
+		old_info.gles_tail[disp_idx] =
+			old_info.layer_num[disp_idx] - 1;
+		for (layer_idx = 0;
+		     layer_idx < old_info.layer_num[disp_idx]; layer_idx++)
+			old_layers[layer_idx].ovl_id = 0;
+
+		if (copy_to_user(old_info.input_config[disp_idx], old_layers,
+		    sizeof(*old_layers) * old_info.layer_num[disp_idx])) {
+			kfree(old_layers);
+			return -EFAULT;
+		}
+		kfree(old_layers);
+	}
+
+	old_info.hrt_num = HRT_LEVEL_LOW;
+	if (copy_to_user(argp, &old_info, sizeof(old_info)))
+		return -EFAULT;
+
+	return 0;
+}
+
 int _ioctl_set_scenario(unsigned long arg)
 {
 	int ret = -1;
@@ -1864,6 +1958,10 @@ long mtk_disp_mgr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case DISP_IOCTL_QUERY_VALID_LAYER:
 		{
 			return _ioctl_query_valid_layer(arg);
+		}
+	case DISP_IOCTL_QUERY_VALID_LAYER_ALPS030:
+		{
+			return _ioctl_query_valid_layer_alps030(arg);
 		}
 	case DISP_IOCTL_SET_SCENARIO:
 	{
