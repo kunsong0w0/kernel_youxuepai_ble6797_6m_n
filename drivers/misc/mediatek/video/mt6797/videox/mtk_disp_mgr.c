@@ -1678,8 +1678,11 @@ int _ioctl_query_valid_layer(unsigned long arg)
 static int _ioctl_query_valid_layer_alps030(unsigned long arg)
 {
 	struct disp_layer_info_alps030 old_info;
-	struct layer_config_alps030 *old_layers;
+	struct layer_config_alps030 *old_layers[2] = { NULL, NULL };
+	layer_config *new_layers[2] = { NULL, NULL };
+	disp_layer_info new_info;
 	void __user *argp = (void __user *)arg;
+	int ret = 0;
 	int disp_idx;
 	int layer_idx;
 
@@ -1693,59 +1696,111 @@ static int _ioctl_query_valid_layer_alps030(unsigned long arg)
 	}
 
 	/*
-	 * ALPS030 has no src_width, src_height or layer_caps fields, so it
-	 * cannot be passed to the newer HRT calculator without overrunning
-	 * the userspace layer array.  Use the conservative, valid fallback:
-	 * compose every layer with GLES and scan it out as one OVL layer.
-	 *
-	 * TODO: port the exact ALPS030 HRT calculation if mixed hardware
-	 * overlay/GLES composition is needed for performance.
+	 * The ALPS030 top-level layout is unchanged, but each userspace layer
+	 * entry is 28 bytes rather than 40 bytes.  Translate those arrays to
+	 * kernel buffers before invoking the current HRT calculator.
 	 */
+	memset(&new_info, 0, sizeof(new_info));
 	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
 		if (old_info.layer_num[disp_idx] < 0 ||
 		    old_info.layer_num[disp_idx] > MAX_OVL_CONFIG)
 			return -EINVAL;
 
-		if (!old_info.layer_num[disp_idx]) {
-			old_info.gles_head[disp_idx] = -1;
-			old_info.gles_tail[disp_idx] = -1;
-			continue;
-		}
-
-		if (!old_info.input_config[disp_idx])
+		if (old_info.layer_num[disp_idx] &&
+		    !old_info.input_config[disp_idx])
 			return -EINVAL;
 
-		old_layers = kcalloc(old_info.layer_num[disp_idx],
-			sizeof(*old_layers), GFP_KERNEL);
-		if (!old_layers)
-			return -ENOMEM;
+		new_info.disp_mode[disp_idx] =
+			old_info.disp_mode[disp_idx];
+		new_info.layer_num[disp_idx] =
+			old_info.layer_num[disp_idx];
+		new_info.gles_head[disp_idx] =
+			old_info.gles_head[disp_idx];
+		new_info.gles_tail[disp_idx] =
+			old_info.gles_tail[disp_idx];
+		if (!old_info.layer_num[disp_idx])
+			continue;
 
-		if (copy_from_user(old_layers, old_info.input_config[disp_idx],
-		    sizeof(*old_layers) * old_info.layer_num[disp_idx])) {
-			kfree(old_layers);
-			return -EFAULT;
+		old_layers[disp_idx] = kcalloc(
+			old_info.layer_num[disp_idx],
+			sizeof(*old_layers[disp_idx]), GFP_KERNEL);
+		new_layers[disp_idx] = kcalloc(
+			old_info.layer_num[disp_idx],
+			sizeof(*new_layers[disp_idx]), GFP_KERNEL);
+		if (!old_layers[disp_idx] || !new_layers[disp_idx]) {
+			ret = -ENOMEM;
+			goto out;
 		}
 
-		old_info.gles_head[disp_idx] = 0;
-		old_info.gles_tail[disp_idx] =
-			old_info.layer_num[disp_idx] - 1;
+		if (copy_from_user(old_layers[disp_idx],
+		    old_info.input_config[disp_idx],
+		    sizeof(*old_layers[disp_idx]) *
+		    old_info.layer_num[disp_idx])) {
+			ret = -EFAULT;
+			goto out;
+		}
+
 		for (layer_idx = 0;
-		     layer_idx < old_info.layer_num[disp_idx]; layer_idx++)
-			old_layers[layer_idx].ovl_id = 0;
-
-		if (copy_to_user(old_info.input_config[disp_idx], old_layers,
-		    sizeof(*old_layers) * old_info.layer_num[disp_idx])) {
-			kfree(old_layers);
-			return -EFAULT;
+		     layer_idx < old_info.layer_num[disp_idx]; layer_idx++) {
+			new_layers[disp_idx][layer_idx].ovl_id =
+				old_layers[disp_idx][layer_idx].ovl_id;
+			new_layers[disp_idx][layer_idx].src_fmt =
+				old_layers[disp_idx][layer_idx].src_fmt;
+			new_layers[disp_idx][layer_idx].dst_offset_x =
+				old_layers[disp_idx][layer_idx].dst_offset_x;
+			new_layers[disp_idx][layer_idx].dst_offset_y =
+				old_layers[disp_idx][layer_idx].dst_offset_y;
+			new_layers[disp_idx][layer_idx].dst_width =
+				old_layers[disp_idx][layer_idx].dst_width;
+			new_layers[disp_idx][layer_idx].dst_height =
+				old_layers[disp_idx][layer_idx].dst_height;
+			new_layers[disp_idx][layer_idx].ext_sel_layer =
+				old_layers[disp_idx][layer_idx].ext_sel_layer;
+			new_layers[disp_idx][layer_idx].src_width =
+				old_layers[disp_idx][layer_idx].dst_width;
+			new_layers[disp_idx][layer_idx].src_height =
+				old_layers[disp_idx][layer_idx].dst_height;
 		}
-		kfree(old_layers);
+		new_info.input_config[disp_idx] =
+			new_layers[disp_idx];
 	}
 
-	old_info.hrt_num = HRT_LEVEL_LOW;
-	if (copy_to_user(argp, &old_info, sizeof(old_info)))
-		return -EFAULT;
+	ret = dispsys_hrt_calc_kernel(&new_info);
+	if (ret)
+		goto out;
 
-	return 0;
+	old_info.hrt_num = new_info.hrt_num;
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		old_info.gles_head[disp_idx] =
+			new_info.gles_head[disp_idx];
+		old_info.gles_tail[disp_idx] =
+			new_info.gles_tail[disp_idx];
+		for (layer_idx = 0;
+		     layer_idx < old_info.layer_num[disp_idx]; layer_idx++) {
+			old_layers[disp_idx][layer_idx].ovl_id =
+				new_layers[disp_idx][layer_idx].ovl_id;
+			old_layers[disp_idx][layer_idx].ext_sel_layer =
+				new_layers[disp_idx][layer_idx].ext_sel_layer;
+		}
+		if (old_info.layer_num[disp_idx] &&
+		    copy_to_user(old_info.input_config[disp_idx],
+		    old_layers[disp_idx],
+		    sizeof(*old_layers[disp_idx]) *
+		    old_info.layer_num[disp_idx])) {
+			ret = -EFAULT;
+			goto out;
+		}
+	}
+
+	if (copy_to_user(argp, &old_info, sizeof(old_info)))
+		ret = -EFAULT;
+
+out:
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		kfree(new_layers[disp_idx]);
+		kfree(old_layers[disp_idx]);
+	}
+	return ret;
 }
 
 int _ioctl_set_scenario(unsigned long arg)
