@@ -368,140 +368,15 @@
 	/* UART GPIO Settings - End */
 };
 
-/*rm spi fpc1145 by lcy	*/
-
-/*lcy add FINGERPRINT start */
-&spi1 {
-	#address-cells = <1>;
-	#size-cells = <0>;
-
-	fingerprint@0 {
-		compatible = "goodix,goodix-fp";
-		reg = <0>;
-		spi-max-frequency = <8000000>;
-		status = "okay";
-	};
-};
-
 &goodix_fp {
-	pinctrl-names = "fingerprint_irq", "miso_spi", "miso_pullhigh", "miso_pulllow", "reset_high", "reset_low";
-	pinctrl-0 = <&fingerprint_irq>;
-	pinctrl-1 = <&fingerprint_miso_spi>;
-	pinctrl-2 = <&fingerprint_miso_pullhigh>;
-	pinctrl-3 = <&fingerprint_miso_pulllow>;
-	pinctrl-4 = <&fingerprint_reset_high>;
-	pinctrl-5 = <&fingerprint_reset_low>;
-	status = "okay";
-};
-
-&pio {
-	fingerprint_irq: fingerprint_irq {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO86__FUNC_EINT9>;
-			slew-rate = <0>;
-			bias-disable;
-		};
-	};
-
-	fingerprint_miso_spi: state_miso_spi {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO235__FUNC_SPI1_MI_B>;
-		};
-	};
-
-	fingerprint_miso_pullhigh: state_miso_pullhigh {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO235__FUNC_GPIO235>;
-			slew-rate = <1>;
-			output-high;
-		};
-	};
-
-	fingerprint_miso_pulllow: state_miso_pulllow {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO235__FUNC_GPIO235>;
-			slew-rate = <1>;
-			output-low;
-		};
-	};
-
-	fingerprint_reset_high: state_reset_high {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO45__FUNC_GPIO45>;
-			slew-rate = <1>;
-			output-high;
-		};
-	};
-
-	fingerprint_reset_low: state_reset_low {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO45__FUNC_GPIO45>;
-			slew-rate = <1>;
-			output-low;
-		};
-	};
-};
-/*lcy add FINGERPRINT end */
-
-/* NFC GPIO standardization */
-&pio {
-	nfc_default: nfc_default {
-
-	};
-
-	nfc_ven_high: state_ven_high {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO136__FUNC_GPIO136>;
-			slew-rate = <1>;
-			output-high;
-		};
-	};
-
-	nfc_ven_low: state_ven_low {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO136__FUNC_GPIO136>;
-			slew-rate = <1>;
-			output-low;
-		};
-	};
-
-	nfc_eint_high: state_eint_high {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO140__FUNC_GPIO140>;
-			slew-rate = <1>;
-			output-high;
-		};
-	};
-
-	nfc_eint_low: state_eint_low {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO140__FUNC_GPIO140>;
-			slew-rate = <1>;
-			output-low;
-		};
-	};
-
-	nfc_irq_init: state_irq_init {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO137__FUNC_GPIO137>;
-			slew-rate = <0>;
-			bias-pull-down = <00>;
-		};
-	};
-
+	/* Umix6 has no fingerprint sensor. */
+	status = "disabled";
 };
 
 &nfc {
-	pinctrl-names = "default", "ven_high", "ven_low", "eint_high", "eint_low", "irq_init";
-	pinctrl-0 = <&nfc_default>;
-	pinctrl-1 = <&nfc_ven_high>;
-	pinctrl-2 = <&nfc_ven_low>;
-	pinctrl-3 = <&nfc_eint_high>;
-	pinctrl-4 = <&nfc_eint_low>;
-	pinctrl-5 = <&nfc_irq_init>;
-	status = "okay";
+	/* Umix6 has no NFC controller. */
+	status = "disabled";
 };
-/* NFC end */
 
 /*zfr add  GPIO208  GPIO210 */
 &lcm_power {
