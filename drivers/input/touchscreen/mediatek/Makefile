@@ -9,6 +9,7 @@ obj-y   +=  mtk_tpd.o tpd_button.o tpd_calibrate.o tpd_debug.o \
 endif
 
 obj-$(CONFIG_TOUCHSCREEN_MTK)   += tpd_common_probe.o
+obj-$(CONFIG_TOUCHSCREEN_MTK_ELAN_KTF)	+= elan_ktf/
 obj-$(CONFIG_TOUCHSCREEN_SYNAPTICS_DSX)	+= synaptics_dsx/
 obj-$(CONFIG_TOUCHSCREEN_MTK_GT1151)	+=  GT1151/
 obj-$(CONFIG_TOUCHSCREEN_MTK_GT1151TB)	+=  GT1151TB/

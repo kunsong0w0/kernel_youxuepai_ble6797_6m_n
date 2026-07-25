@@ -1,0 +1,35 @@
+Umix6 Elan KTF port
+===================
+
+Hardware evidence
+-----------------
+
+* Controller marking observed on the touch flex: EKTF5512CAYS.
+* Factory runtime binding: I2C bus 4, address 0x10, driver "elan_ktf".
+* Factory DT compatible: "mediatek,cap_touch_elan".
+* Factory DT pins: EINT GPIO85, reset GPIO68, XPEN GPIO135.
+* Factory UART reports HID packets, firmware ID 0x271a and firmware
+  version 0x5633.
+* Factory kernel code scales an approximately 2176 x 2880 controller
+  coordinate space to the 1536 x 2048 display coordinate space.
+
+Source baseline
+---------------
+
+The initial GPLv2 source baseline is the MediaTek Elan KTF driver from:
+
+https://github.com/OpenSource-Infinix/NOTE5-X604-Kernel-4.4/tree/0c05223e8b4107c76576cb5cacf95ff78883a071/drivers/input/touchscreen/mediatek/EKTH3676C_X605
+
+The source is not claimed to be the original Umix6 source. It was selected
+because its HID packet layout, reset/probe flow, pen commands and UART
+messages closely match the recovered factory kernel.
+
+Safety boundary and TODO
+------------------------
+
+* Firmware update and raw elan-iap access are not registered. No verified
+  Umix6 firmware payload is available.
+* The factory tpd_local_init() does not toggle an extra touch regulator or
+  XPEN rail, so this port does not invent such sequencing.
+* TODO: compare pen behavior and charger/noise mode after basic finger touch,
+  suspend and resume are confirmed on hardware.
