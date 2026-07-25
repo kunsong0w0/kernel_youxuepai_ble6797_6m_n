@@ -22,6 +22,15 @@ config TOUCHSCREEN_MTK
 	  To compile this dirver as a module, choose M here: the
 	  module will be called.
 
+config TOUCHSCREEN_MTK_ELAN_KTF
+	bool "Elan KTF HID-over-I2C touchscreen"
+	depends on TOUCHSCREEN_MTK && I2C
+	default n
+	help
+	  Enable the MediaTek TPD port of the Elan KTF HID-over-I2C
+	  touchscreen driver. This is used by the Umix6 EKTF5512C
+	  controller at I2C address 0x10.
+
 source "drivers/input/touchscreen/mediatek/focaltech_touch/Kconfig"
 
 config TOUCHSCREEN_MTK_FOCALTECH_TS
