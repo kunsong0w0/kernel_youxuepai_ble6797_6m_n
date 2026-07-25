@@ -368,16 +368,6 @@
 	/* UART GPIO Settings - End */
 };
 
-&goodix_fp {
-	/* Umix6 has no fingerprint sensor. */
-	status = "disabled";
-};
-
-&nfc {
-	/* Umix6 has no NFC controller. */
-	status = "disabled";
-};
-
 /*zfr add  GPIO208  GPIO210 */
 &lcm_power {
 pinctrl-names = "pin_lcm_power_default", "pin_lcm_power_18_on", "pin_lcm_power_18_off", "pin_lcm_power_33_on", "pin_lcm_power_33_off","pin_lcm_reset_high","pin_lcm_reset_low";
@@ -1810,6 +1800,18 @@ status = "okay";
 /*SPEAKER PA GPIO End*/
 
 #include <SHIFT6m/cust.dtsi>
+
+/*
+ * cust.dtsi describes the wider SHIFT6m platform and enables these nodes.
+ * Override it last because Umix6 has neither device.
+ */
+&goodix_fp {
+	status = "disabled";
+};
+
+&nfc {
+	status = "disabled";
+};
 
 /* start sensor */
 &gsensor_mtk {
