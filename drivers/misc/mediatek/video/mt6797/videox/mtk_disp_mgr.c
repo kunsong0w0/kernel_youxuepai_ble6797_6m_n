@@ -80,6 +80,50 @@
 
 #define DDP_OUTPUT_LAYID 4
 
+/*
+ * The factory Android 7.1 HWC uses the ALPS030 display UAPI.  Keep the
+ * current UAPI intact and translate the older layouts at the ioctl boundary.
+ */
+struct disp_session_info_alps030 {
+	unsigned int session_id;
+	unsigned int maxLayerNum;
+	unsigned int isHwVsyncAvailable;
+	DISP_IF_TYPE displayType;
+	unsigned int displayWidth;
+	unsigned int displayHeight;
+	unsigned int displayFormat;
+	DISP_IF_MODE displayMode;
+	unsigned int vsyncFPS;
+	unsigned int physicalWidth;
+	unsigned int physicalHeight;
+	unsigned int physicalWidthUm;
+	unsigned int physicalHeightUm;
+	unsigned int isConnected;
+	unsigned int isHDCPSupported;
+	unsigned int isOVLDisabled;
+	unsigned int is3DSupport;
+	unsigned int const_layer_num;
+	unsigned int updateFPS;
+	unsigned int is_updateFPS_stable;
+};
+
+struct disp_caps_info_alps030 {
+	DISP_CAP_OUTPUT_MODE output_mode;
+	DISP_CAP_OUTPUT_PASS output_pass;
+	unsigned int max_layer_num;
+	unsigned int disp_feature;
+	int is_support_frame_cfg_ioctl;
+	int is_output_rotated;
+	unsigned int rsz_in_res_list[RSZ_RES_LIST_NUM][2];
+};
+
+#define DISP_IOCTL_GET_SESSION_INFO_ALPS030 \
+	DISP_IOW(208, struct disp_session_info_alps030)
+#define DISP_IOCTL_GET_IS_DRIVER_SUSPEND_ALPS030 \
+	DISP_IOW(217, unsigned int)
+#define DISP_IOCTL_GET_DISPLAY_CAPS_ALPS030 \
+	DISP_IOW(218, struct disp_caps_info_alps030)
+
 /* #define NO_PQ_IOCTL */
 
 static unsigned int session_config[MAX_SESSION_COUNT];
@@ -1385,6 +1429,54 @@ int _ioctl_get_info(unsigned long arg)
 	return ret;
 }
 
+static int _ioctl_get_info_alps030(unsigned long arg)
+{
+	struct disp_session_info_alps030 old_info;
+	disp_session_info info;
+	void __user *argp = (void __user *)arg;
+	int ret;
+
+	BUILD_BUG_ON(sizeof(old_info) != 80);
+	BUILD_BUG_ON(DISP_IOCTL_GET_SESSION_INFO_ALPS030 != 0x40504fd0);
+
+	if (copy_from_user(&old_info, argp, sizeof(old_info))) {
+		DISPERR("[FB]: copy_from_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	memset(&info, 0, sizeof(info));
+	info.session_id = old_info.session_id;
+	ret = disp_mgr_get_session_info(&info);
+
+	old_info.session_id = info.session_id;
+	old_info.maxLayerNum = info.maxLayerNum;
+	old_info.isHwVsyncAvailable = info.isHwVsyncAvailable;
+	old_info.displayType = info.displayType;
+	old_info.displayWidth = info.displayWidth;
+	old_info.displayHeight = info.displayHeight;
+	old_info.displayFormat = info.displayFormat;
+	old_info.displayMode = info.displayMode;
+	old_info.vsyncFPS = info.vsyncFPS;
+	old_info.physicalWidth = info.physicalWidth;
+	old_info.physicalHeight = info.physicalHeight;
+	old_info.physicalWidthUm = info.physicalWidthUm;
+	old_info.physicalHeightUm = info.physicalHeightUm;
+	old_info.isConnected = info.isConnected;
+	old_info.isHDCPSupported = info.isHDCPSupported;
+	old_info.isOVLDisabled = info.isOVLDisabled;
+	old_info.is3DSupport = info.is3DSupport;
+	old_info.const_layer_num = info.const_layer_num;
+	old_info.updateFPS = info.updateFPS;
+	old_info.is_updateFPS_stable = info.is_updateFPS_stable;
+
+	if (copy_to_user(argp, &old_info, sizeof(old_info))) {
+		DISPERR("[FB]: copy_to_user failed! line:%d\n", __LINE__);
+		ret = -EFAULT;
+	}
+
+	return ret;
+}
+
 int _ioctl_get_is_driver_suspend(unsigned long arg)
 {
 	int ret = 0;
@@ -1401,6 +1493,42 @@ int _ioctl_get_is_driver_suspend(unsigned long arg)
 	return ret;
 }
 
+static void _fill_display_caps(disp_caps_info *caps_info)
+{
+	memset(caps_info, 0, sizeof(*caps_info));
+#ifdef DISP_HW_MODE_CAP
+	caps_info->output_mode = DISP_HW_MODE_CAP;
+#else
+	caps_info->output_mode = DISP_OUTPUT_CAP_DIRECT_LINK;
+#endif
+
+#ifdef DISP_HW_PASS_MODE
+	caps_info->output_pass = DISP_HW_PASS_MODE;
+#else
+	caps_info->output_pass = DISP_OUTPUT_CAP_SINGLE_PASS;
+#endif
+
+#ifdef DISP_HW_MAX_LAYER
+	caps_info->max_layer_num = DISP_HW_MAX_LAYER;
+#else
+	caps_info->max_layer_num = 4;
+#endif
+	caps_info->is_support_frame_cfg_ioctl = 1;
+
+#ifdef CONFIG_MTK_LCM_PHYSICAL_ROTATION_HW
+	caps_info->is_output_rotated = 1;
+#endif
+
+	if (primary_display_partial_support())
+		caps_info->disp_feature |= DISP_FEATURE_PARTIAL;
+
+	if (disp_helper_get_option(DISP_OPT_HRT))
+		caps_info->disp_feature |= DISP_FEATURE_HRT;
+
+	DISPDBG("%s mode:%d, pass:%d, max_layer_num:%d\n",
+		__func__, caps_info->output_mode, caps_info->output_pass, caps_info->max_layer_num);
+}
+
 int _ioctl_get_display_caps(unsigned long arg)
 {
 	int ret = 0;
@@ -1411,39 +1539,8 @@ int _ioctl_get_display_caps(unsigned long arg)
 		DISPERR("[FB]: copy_to_user failed! line:%d\n", __LINE__);
 		ret = -EFAULT;
 	}
-	memset(&caps_info, 0, sizeof(caps_info));
-#ifdef DISP_HW_MODE_CAP
-	caps_info.output_mode = DISP_HW_MODE_CAP;
-#else
-	caps_info.output_mode = DISP_OUTPUT_CAP_DIRECT_LINK;
-#endif
 
-#ifdef DISP_HW_PASS_MODE
-	caps_info.output_pass = DISP_HW_PASS_MODE;
-#else
-	caps_info.output_pass = DISP_OUTPUT_CAP_SINGLE_PASS;
-#endif
-
-#ifdef DISP_HW_MAX_LAYER
-	caps_info.max_layer_num = DISP_HW_MAX_LAYER;
-#else
-	caps_info.max_layer_num = 4;
-#endif
-	caps_info.is_support_frame_cfg_ioctl = 1;
-
-#ifdef CONFIG_MTK_LCM_PHYSICAL_ROTATION_HW
-	caps_info.is_output_rotated = 1;
-#endif
-
-	if (primary_display_partial_support()) {
-		caps_info.disp_feature |= DISP_FEATURE_PARTIAL;
-	}
-
-	if (disp_helper_get_option(DISP_OPT_HRT))
-		caps_info.disp_feature |= DISP_FEATURE_HRT;
-
-	DISPDBG("%s mode:%d, pass:%d, max_layer_num:%d\n",
-		__func__, caps_info.output_mode, caps_info.output_pass, caps_info.max_layer_num);
+	_fill_display_caps(&caps_info);
 
 	if (copy_to_user(argp, &caps_info, sizeof(caps_info))) {
 		DISPERR("[FB]: copy_to_user failed! line:%d\n", __LINE__);
@@ -1451,6 +1548,39 @@ int _ioctl_get_display_caps(unsigned long arg)
 	}
 
 	return ret;
+}
+
+static int _ioctl_get_display_caps_alps030(unsigned long arg)
+{
+	struct disp_caps_info_alps030 old_caps;
+	disp_caps_info caps_info;
+	void __user *argp = (void __user *)arg;
+
+	BUILD_BUG_ON(sizeof(old_caps) != 56);
+	BUILD_BUG_ON(DISP_IOCTL_GET_DISPLAY_CAPS_ALPS030 != 0x40384fda);
+
+	if (copy_from_user(&old_caps, argp, sizeof(old_caps))) {
+		DISPERR("[FB]: copy_from_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	_fill_display_caps(&caps_info);
+	memset(&old_caps, 0, sizeof(old_caps));
+	old_caps.output_mode = caps_info.output_mode;
+	old_caps.output_pass = caps_info.output_pass;
+	old_caps.max_layer_num = caps_info.max_layer_num;
+	old_caps.disp_feature = caps_info.disp_feature;
+	old_caps.is_support_frame_cfg_ioctl = caps_info.is_support_frame_cfg_ioctl;
+	old_caps.is_output_rotated = caps_info.is_output_rotated;
+	memcpy(old_caps.rsz_in_res_list, caps_info.rsz_in_res_list,
+		sizeof(old_caps.rsz_in_res_list));
+
+	if (copy_to_user(argp, &old_caps, sizeof(old_caps))) {
+		DISPERR("[FB]: copy_to_user failed! line:%d\n", __LINE__);
+		return -EFAULT;
+	}
+
+	return 0;
 }
 
 int _ioctl_wait_vsync(unsigned long arg)
@@ -1684,9 +1814,22 @@ long mtk_disp_mgr_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		{
 			return _ioctl_get_info(arg);
 		}
+	case DISP_IOCTL_GET_SESSION_INFO_ALPS030:
+		{
+			return _ioctl_get_info_alps030(arg);
+		}
+	case DISP_IOCTL_GET_IS_DRIVER_SUSPEND:
+	case DISP_IOCTL_GET_IS_DRIVER_SUSPEND_ALPS030:
+		{
+			return _ioctl_get_is_driver_suspend(arg);
+		}
 	case DISP_IOCTL_GET_DISPLAY_CAPS:
 		{
 			return _ioctl_get_display_caps(arg);
+		}
+	case DISP_IOCTL_GET_DISPLAY_CAPS_ALPS030:
+		{
+			return _ioctl_get_display_caps_alps030(arg);
 		}
 	case DISP_IOCTL_SET_VSYNC_FPS:
 		{
