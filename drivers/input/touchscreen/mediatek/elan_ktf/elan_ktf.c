@@ -175,7 +175,12 @@ static int elan_i2c_recv_data(struct i2c_client *client, uint8_t *buf, uint8_t l
 #define DEBUG_INFO     2
 #define DEBUG_MESSAGES 5
 #define DEBUG_TRACE   10
-#define GPIO_CTP_EINT_PIN 1
+/*
+ * The MT6797 GPIO chip is registered at Linux GPIO base 762.  The Umix6
+ * controller interrupt is SoC GPIO85, matching GPIO847 in the factory
+ * kernel's elan_ktf_ts_poll_packet().
+ */
+#define GPIO_CTP_EINT_PIN 847
 #define SYSFS_MAX_LEN 100
 static unsigned int gPrint_point = 0;
 static int boot_normal_flag=1;
@@ -513,9 +518,11 @@ static int elan_ktf_ts_poll(struct i2c_client *client)
 void elan_ktf_ts_hw_reset()
 {
 	printk("[elan]:TP RESET!\n");
+	ELAN_GPIO_OUTPUT(GTP_RST_PORT, 1);
+	msleep(5);
 	ELAN_GPIO_OUTPUT(GTP_RST_PORT, 0);
-	msleep(20);	
-	ELAN_GPIO_OUTPUT(GTP_RST_PORT, 1);	
+	msleep(20);
+	ELAN_GPIO_OUTPUT(GTP_RST_PORT, 1);
 	msleep(5);
 }
 

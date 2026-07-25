@@ -1813,6 +1813,16 @@ status = "okay";
 	status = "disabled";
 };
 
+/*
+ * cust_eint.dtsi uses the SHIFT6m touch IRQ (GPIO90).  The Umix6 factory
+ * runtime DT and kernel both use GPIO85 / falling edge.
+ */
+&touch {
+	interrupt-parent = <&eintc>;
+	interrupts = <85 IRQ_TYPE_EDGE_FALLING>;
+	debounce = <85 0>;
+};
+
 /* start sensor */
 &gsensor_mtk {
 	i2c_num = <1>;
