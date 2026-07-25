@@ -273,8 +273,20 @@ static void lcm_get_params(LCM_PARAMS *params)
     params->physical_height = 197;
 
     params->dsi.ssc_disable = 1;
-    params->dsi.clk_lp_per_line_enable = 1;
-    params->dsi.cont_clock = 1;
+
+    /*
+     * The factory kernel writes 1 at LCM_PARAMS offsets 0x2b0 and
+     * 0x2bc. Its DSI block starts at 0x1cc, four bytes earlier than
+     * this tree's block at 0x1d0. The relative offsets therefore map
+     * to ufoe_enable (+0xe4) and ufoe_params.lr_mode_en (+0xf0), not
+     * cont_clock/clk_lp_per_line_enable.
+     *
+     * LR mode splits the 1536-pixel frame between the two DSI ports.
+     * Without it, both ports receive the whole frame and the panel
+     * shows two identical 768-pixel-wide copies side by side.
+     */
+    params->dsi.ufoe_enable = 1;
+    params->dsi.ufoe_params.lr_mode_en = 1;
 }
 
 static void lcm_set_gpio_output(int gpio, int value)
