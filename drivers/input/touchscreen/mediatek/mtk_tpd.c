@@ -62,6 +62,7 @@ EXPORT_SYMBOL(tpd_dts_data);
 struct pinctrl *pinctrl1;
 struct pinctrl_state *pins_default;
 struct pinctrl_state *eint_as_int, *eint_output0, *eint_output1, *rst_output0, *rst_output1;
+static struct pinctrl_state *xpen_output0, *xpen_output1;
 struct of_device_id touch_of_match[] = {
 	{ .compatible = "mediatek,mt6570-touch", },
 	{ .compatible = "mediatek,mt6735-touch", },
@@ -134,6 +135,18 @@ void tpd_gpio_as_int(int pin)
 }
 EXPORT_SYMBOL(tpd_gpio_as_int);
 
+void tpd_gpio_power_en(int enable)
+{
+	mutex_lock(&tpd_set_gpio_mutex);
+	TPD_DEBUG("[tpd]tpd_gpio_power_en enable = %d\n", enable);
+	if (enable)
+		pinctrl_select_state(pinctrl1, xpen_output1);
+	else
+		pinctrl_select_state(pinctrl1, xpen_output0);
+	mutex_unlock(&tpd_set_gpio_mutex);
+}
+EXPORT_SYMBOL(tpd_gpio_power_en);
+
 void tpd_gpio_output(int pin, int level)
 {
 	mutex_lock(&tpd_set_gpio_mutex);
@@ -197,6 +210,18 @@ int tpd_get_gpio_info(struct platform_device *pdev)
 	if (IS_ERR(rst_output1)) {
 		ret = PTR_ERR(rst_output1);
 		dev_err(&pdev->dev, "fwq Cannot find touch pinctrl state_rst_output1!\n");
+		return ret;
+	}
+	xpen_output0 = pinctrl_lookup_state(pinctrl1, "state_xpen_output0");
+	if (IS_ERR(xpen_output0)) {
+		ret = PTR_ERR(xpen_output0);
+		dev_err(&pdev->dev, "fwq Cannot find touch pinctrl state_xpen_output0!\n");
+		return ret;
+	}
+	xpen_output1 = pinctrl_lookup_state(pinctrl1, "state_xpen_output1");
+	if (IS_ERR(xpen_output1)) {
+		ret = PTR_ERR(xpen_output1);
+		dev_err(&pdev->dev, "fwq Cannot find touch pinctrl state_xpen_output1!\n");
 		return ret;
 	}
 	TPD_DEBUG("[tpd%d] mt_tpd_pinctrl----------\n", pdev->id);

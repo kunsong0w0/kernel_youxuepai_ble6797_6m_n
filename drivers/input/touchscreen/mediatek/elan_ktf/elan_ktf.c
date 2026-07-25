@@ -2891,6 +2891,7 @@ static int elan_ktf_ts_probe(struct i2c_client *client,
         printk("[elan]:gpio_int is null\n");
     }
 #endif
+	tpd_gpio_power_en(1);
 	elan_ktf_ts_hw_reset();
 	msleep(200);
 	fw_err = elan_ktf_ts_setup(client);
