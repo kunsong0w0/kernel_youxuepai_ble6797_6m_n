@@ -1839,6 +1839,11 @@ status = "okay";
 
 #include <ble6797_6m_n/cust.dtsi>
 
+&i2c0 {
+	/* Factory Umix6 DTB runs the BQ24296 bus at 100 kHz. */
+	clock-frequency = <100000>;
+};
+
 /*
  * cust.dtsi describes the wider ble6797_6m_n platform and enables these nodes.
  * Override it last because Umix6 has neither device.
