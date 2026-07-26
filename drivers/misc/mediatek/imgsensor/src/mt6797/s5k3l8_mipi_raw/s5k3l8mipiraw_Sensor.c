@@ -389,6 +389,129 @@ static void write_cmos_sensor(kal_uint16 addr, kal_uint16 para)
     iWriteRegI2C(pusendcmd , 4, imgsensor.i2c_write_id);
 }
 
+/*
+ * The Umix6 factory driver reads the module AWB data from the S5K3L8's
+ * internal OTP and reapplies it after every sensor initialization.
+ */
+struct s5k3l8_otp_data {
+	kal_uint32 read_done;
+	kal_uint32 module_id;
+	kal_uint32 production_year;
+	kal_uint32 production_month;
+	kal_uint32 production_day;
+	kal_uint32 lens_id;
+	kal_uint32 reserved_1;
+	kal_uint32 reserved_2;
+	kal_uint32 checksum_valid;
+	kal_uint32 rg_ratio;
+	kal_uint32 bg_ratio;
+};
+
+static struct s5k3l8_otp_data s5k3l8_otp;
+static kal_bool s5k3l8_otp_read_once;
+
+static void s5k3l8pddl_read_OTP(struct s5k3l8_otp_data *otp)
+{
+	kal_uint8 data[17];
+	kal_uint16 group_start;
+	kal_uint16 sum = 0;
+	kal_uint8 flag;
+	int i;
+
+	if (read_cmos_sensor(0x0100) == 0)
+		write_cmos_sensor_byte(0x0100, 0x01);
+
+	write_cmos_sensor_byte(0x0A02, 0x01);
+	write_cmos_sensor(0x0A00, 0x0100);
+	mdelay(20);
+
+	flag = read_cmos_sensor_byte(0x0A04);
+	if ((flag & 0xC0) == 0x40)
+		group_start = 0x0A05;
+	else if ((flag & 0x30) == 0x10)
+		group_start = 0x0A16;
+	else
+		goto out;
+
+	for (i = 0; i < ARRAY_SIZE(data); i++)
+		data[i] = read_cmos_sensor_byte(group_start + i);
+
+	otp->read_done = 1;
+	otp->module_id = data[0];
+	otp->lens_id = data[1];
+	otp->production_year = data[2];
+	otp->production_month = data[3];
+	otp->production_day = data[4];
+	otp->rg_ratio = (data[8] << 8) | data[9];
+	otp->bg_ratio = (data[10] << 8) | data[11];
+
+	for (i = 0; i < 15; i++)
+		sum += data[i];
+	if (((sum % 255) + 1) == data[15])
+		otp->checksum_valid = 1;
+
+out:
+	write_cmos_sensor(0x0A00, 0x0000);
+}
+
+static void s5k3l8pddl_apply_OTP(const struct s5k3l8_otp_data *otp)
+{
+	kal_uint32 r_ratio;
+	kal_uint32 b_ratio;
+	kal_uint32 r_gain;
+	kal_uint32 g_gain;
+	kal_uint32 b_gain;
+
+	if (!otp->checksum_valid || !otp->rg_ratio || !otp->bg_ratio)
+		return;
+
+	r_ratio = 0x39C00 / otp->rg_ratio;
+	b_ratio = 0x4DE00 / otp->bg_ratio;
+
+	if (r_ratio > 0x1FF) {
+		if (b_ratio > 0x1FF) {
+			r_gain = r_ratio >> 1;
+			g_gain = 0x100;
+			b_gain = b_ratio >> 1;
+		} else {
+			r_gain = (r_ratio << 8) / b_ratio;
+			g_gain = 0x20000 / b_ratio;
+			b_gain = 0x100;
+		}
+	} else if (b_ratio > 0x1FF) {
+		r_gain = 0x100;
+		g_gain = 0x20000 / r_ratio;
+		b_gain = (b_ratio << 8) / r_ratio;
+	} else if ((0x20000 / r_ratio) >= (0x20000 / b_ratio)) {
+		r_gain = 0x100;
+		g_gain = 0x20000 / r_ratio;
+		b_gain = (b_ratio << 8) / r_ratio;
+	} else {
+		r_gain = (r_ratio << 8) / b_ratio;
+		g_gain = 0x20000 / b_ratio;
+		b_gain = 0x100;
+	}
+
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x0100);
+	write_cmos_sensor_byte(0x6F12, 0x00);
+	mdelay(10);
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x3058);
+	write_cmos_sensor_byte(0x6F12, 0x01);
+	write_cmos_sensor(0x602A, 0x0210);
+	write_cmos_sensor(0x6F12, r_gain);
+	write_cmos_sensor(0x602A, 0x0212);
+	write_cmos_sensor(0x6F12, b_gain);
+	write_cmos_sensor(0x602A, 0x020E);
+	write_cmos_sensor(0x6F12, g_gain);
+	write_cmos_sensor(0x602A, 0x0214);
+	write_cmos_sensor(0x6F12, g_gain);
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x0100);
+	write_cmos_sensor_byte(0x6F12, 0x01);
+}
+
 static void set_dummy(void)
 {
 	LOG_INF("dummyline = %d, dummypixels = %d \n", imgsensor.dummy_line, imgsensor.dummy_pixel);
@@ -843,24 +966,18 @@ static void sensor_init(void)
 	write_cmos_sensor(0x3734, 0x0010);
 	write_cmos_sensor(0x3736, 0x0001);
 	write_cmos_sensor(0x3738, 0x0001);
-	//write_cmos_sensor(0x37CC, 0x0000);	//OLD SETTING
-	write_cmos_sensor(0x37CC, 0x0001);	//NEW SETTING
+	write_cmos_sensor(0x37CC, 0x0000);
 	write_cmos_sensor(0x3744, 0x0100);
 	write_cmos_sensor(0x3762, 0x0105);
 	write_cmos_sensor(0x3764, 0x0105);
 	write_cmos_sensor(0x376A, 0x00F0);
-  write_cmos_sensor(0x3058, 0x0100);//2016/01/08
-	write_cmos_sensor(0x3442, 0x0100);	//new setting
 	write_cmos_sensor(0x344A, 0x000F);
 	write_cmos_sensor(0x344C, 0x003D);
-	//write_cmos_sensor(0xF460, 0x0020);  //OLD SETTING
-	write_cmos_sensor(0xF460, 0x0030);  //NEW SETTING
+	write_cmos_sensor(0xF460, 0x0020);
 	write_cmos_sensor(0xF414, 0x24C2);
 	write_cmos_sensor(0xF416, 0x0183);
-	//write_cmos_sensor(0xF468, 0x0405);	//old setting
-	write_cmos_sensor(0xF468, 0x4005);		//new setting
-	//write_cmos_sensor(0x3424, 0x0807); //old setting
-	write_cmos_sensor(0x3424, 0x0A07);	//NEW SETTING
+	write_cmos_sensor(0xF468, 0x0405);
+	write_cmos_sensor(0x3424, 0x0807);
 	write_cmos_sensor(0x3426, 0x0F07);
 	write_cmos_sensor(0x3428, 0x0F07);
 	write_cmos_sensor(0x341E, 0x0804);
@@ -1564,6 +1681,12 @@ static kal_uint32 open(void)
 
     /* initail sequence write in  */
     sensor_init();
+
+    if (!s5k3l8_otp_read_once) {
+        s5k3l8_otp_read_once = KAL_TRUE;
+        s5k3l8pddl_read_OTP(&s5k3l8_otp);
+    }
+    s5k3l8pddl_apply_OTP(&s5k3l8_otp);
 
     spin_lock(&imgsensor_drv_lock);
 

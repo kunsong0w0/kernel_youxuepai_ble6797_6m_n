@@ -93,31 +93,15 @@ static void write_cmos_sensor(kal_uint16 addr, kal_uint16 para)
 static bool _read_eeprom(kal_uint16 addr, kal_uint32 size ){
   //continue read reg by byte:
   int i=0;
-  int j=0; 
   for(; i<size; i++){
-  	//add by jun 
-  	
-  	if((addr+i) >= 0x96A){
-			j = (i+2);
-	//		printk("wujun-otp >>>>>>>= 0x96A      addr = 0x%x  i=%d    j=%d\n",addr, i,j);
-  		}
-	else{
-			j = i;
-	//		printk("wujun-otp <<<<<<< 0x96A       addr = 0x%x  i=%d    j=%d\n",addr, i,j);
-		}
-	
-
-//	printk("wujun addr+j = 0x%x \n",(addr+j));
-	S5K3L8_eeprom_data[i] = read_cmos_sensor_byte(addr+j);
-	
-//    S5K3L8_eeprom_data[i] = read_cmos_sensor_byte(addr+i);
+    S5K3L8_eeprom_data[i] = read_cmos_sensor_byte(addr+i);
 //    printk("wujun-otp S5K3L8_read_eeprom addr = %d, \tvalue = 0x%x \n",i, S5K3L8_eeprom_data[i]);
   }
   return true;
 }
 
 bool S5K3L8_read_eeprom( kal_uint16 addr, BYTE* data, kal_uint32 size){
-	addr = 0x77A; //START_ADDR
+	addr = START_ADDR;
 	size = DATA_SIZE;
 
 	//LOG_INF("Read EEPROM, addr = 0x%x, size = 0d%d\n", addr, size);
