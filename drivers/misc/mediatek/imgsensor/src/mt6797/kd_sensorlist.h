@@ -117,6 +117,7 @@ UINT32 MT9V114_YUV_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 MT9D115MIPISensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 MT9V115_YUV_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 /*GC*/
+UINT32 GC5025GZMIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 GC2355_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 GC2235_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
 UINT32 GC2035_YUV_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc);
@@ -461,6 +462,19 @@ ACDK_KD_SENSOR_INIT_FUNCTION_STRUCT kdSensorList[MAX_NUM_OF_SUPPORT_SENSOR+1] =
   {MT9V115_SENSOR_ID,SENSOR_DRVNAME_MT9V115_YUV,MT9V115_YUV_SensorInit},
 #endif
 /*GC*/
+#if defined(GC5025GZ_MIPI_RAW)
+    /*
+     * The Umix6 factory camera HAL passes indexes from the factory sensor
+     * table. Keep its unused fallback slots so GC5025GZ remains at index 2.
+     *
+     * TODO: Replace the NULL entries if the three fallback sensor drivers
+     * are recovered. kdSetDriver() rejects them with -EIO in the meantime.
+     */
+    {0x487c, "s5k4h7yxfront_mipi_raw", NULL},
+    {GC5025GZ_SENSOR_ID, SENSOR_DRVNAME_GC5025GZ_MIPI_RAW, GC5025GZMIPI_RAW_SensorInit},
+    {0x0556, "sp5509gzmipiraw", NULL},
+    {0x0557, "sp5509mipiraw", NULL},
+#endif
 #if defined(GC2355_MIPI_RAW)
     {GC2355_SENSOR_ID, SENSOR_DRVNAME_GC2355_MIPI_RAW,GC2355_MIPI_RAW_SensorInit},
 #endif
@@ -535,4 +549,3 @@ ACDK_KD_SENSOR_INIT_FUNCTION_STRUCT kdSensorList[MAX_NUM_OF_SUPPORT_SENSOR+1] =
     {0,{0},NULL}, //end of list
 };
 //e_add new sensor driver here
-

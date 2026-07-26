@@ -69,7 +69,7 @@ static DEFINE_SPINLOCK(imgsensor_drv_lock);
 static imgsensor_info_struct imgsensor_info = {
 	.sensor_id = S5K3L8_SENSOR_ID,		//Sensor ID Value: 0x30C8//record sensor id defined in Kd_imgsensor.h
 
-	.checksum_value = 0xba395b5c, //0x49c09f86,		//checksum value for Camera Auto Test
+	.checksum_value = 0x49c09f86,		//checksum value for Camera Auto Test
 
 	.pre = {
 		.pclk = 560000000,				//record different mode's pclk
@@ -77,7 +77,7 @@ static imgsensor_info_struct imgsensor_info = {
 		.framelength = 3206,			//record different mode's framelength
 		.startx= 0,					//record different mode's startx of grabwindow
 		.starty = 0,					//record different mode's starty of grabwindow
-		.grabwindow_width  = 2104,		//record different mode's width of grabwindow
+		.grabwindow_width  = 2096,		//record different mode's width of grabwindow
 		.grabwindow_height = 1560,		//record different mode's height of grabwindow
 		/*	 following for MIPIDataLowPwr2HighSpeedSettleDelayCount by different scenario	*/
 		.mipi_data_lp2hs_settle_dc = 85,
@@ -281,7 +281,7 @@ static imgsensor_info_struct imgsensor_info = {
 	.sensor_output_dataformat = SENSOR_OUTPUT_FORMAT_RAW_Gr,//sensor output first pixel color
 	.mclk = 24,//mclk value, suggest 24 or 26 for 24Mhz or 26Mhz
 	.mipi_lane_num = SENSOR_MIPI_4_LANE,//mipi lane num
-	.i2c_addr_table = {0x5a, 0xff},//0x5a , record sensor support all write id addr, only supprt 4must end with 0xff
+	.i2c_addr_table = {0x20, 0xff},//record sensor support all write id addr, only supprt 4must end with 0xff
     .i2c_speed = 300, // i2c read/write speed
 };
 
@@ -363,17 +363,6 @@ static kal_uint16 read_cmos_sensor_byte(kal_uint16 addr)
     return get_byte;
 }
 
-//pxs-add 20161116
-static kal_uint16 read_cmos_sensor_byte2(kal_uint16 addr)
-{
-    kal_uint16 get_byte=0;
-    char pu_send_cmd[2] = {(char)(addr >> 8) , (char)(addr & 0xFF) };
-
-    //kdSetI2CSpeed(I2C_SPEED); // Add this func to set i2c speed by each sensor
-    iReadRegI2C(pu_send_cmd , 2, (u8*)&get_byte,1,0xb0);  //EEPROM_WRITE_ID
-    return get_byte;
-}
-
 static kal_uint16 read_cmos_sensor(kal_uint32 addr)
 {
     kal_uint16 get_byte=0;
@@ -398,6 +387,129 @@ static void write_cmos_sensor(kal_uint16 addr, kal_uint16 para)
 
 
     iWriteRegI2C(pusendcmd , 4, imgsensor.i2c_write_id);
+}
+
+/*
+ * The Umix6 factory driver reads the module AWB data from the S5K3L8's
+ * internal OTP and reapplies it after every sensor initialization.
+ */
+struct s5k3l8_otp_data {
+	kal_uint32 read_done;
+	kal_uint32 module_id;
+	kal_uint32 production_year;
+	kal_uint32 production_month;
+	kal_uint32 production_day;
+	kal_uint32 lens_id;
+	kal_uint32 reserved_1;
+	kal_uint32 reserved_2;
+	kal_uint32 checksum_valid;
+	kal_uint32 rg_ratio;
+	kal_uint32 bg_ratio;
+};
+
+static struct s5k3l8_otp_data s5k3l8_otp;
+static kal_bool s5k3l8_otp_read_once;
+
+static void s5k3l8pddl_read_OTP(struct s5k3l8_otp_data *otp)
+{
+	kal_uint8 data[17];
+	kal_uint16 group_start;
+	kal_uint16 sum = 0;
+	kal_uint8 flag;
+	int i;
+
+	if (read_cmos_sensor(0x0100) == 0)
+		write_cmos_sensor_byte(0x0100, 0x01);
+
+	write_cmos_sensor_byte(0x0A02, 0x01);
+	write_cmos_sensor(0x0A00, 0x0100);
+	mdelay(20);
+
+	flag = read_cmos_sensor_byte(0x0A04);
+	if ((flag & 0xC0) == 0x40)
+		group_start = 0x0A05;
+	else if ((flag & 0x30) == 0x10)
+		group_start = 0x0A16;
+	else
+		goto out;
+
+	for (i = 0; i < ARRAY_SIZE(data); i++)
+		data[i] = read_cmos_sensor_byte(group_start + i);
+
+	otp->read_done = 1;
+	otp->module_id = data[0];
+	otp->lens_id = data[1];
+	otp->production_year = data[2];
+	otp->production_month = data[3];
+	otp->production_day = data[4];
+	otp->rg_ratio = (data[8] << 8) | data[9];
+	otp->bg_ratio = (data[10] << 8) | data[11];
+
+	for (i = 0; i < 15; i++)
+		sum += data[i];
+	if (((sum % 255) + 1) == data[15])
+		otp->checksum_valid = 1;
+
+out:
+	write_cmos_sensor(0x0A00, 0x0000);
+}
+
+static void s5k3l8pddl_apply_OTP(const struct s5k3l8_otp_data *otp)
+{
+	kal_uint32 r_ratio;
+	kal_uint32 b_ratio;
+	kal_uint32 r_gain;
+	kal_uint32 g_gain;
+	kal_uint32 b_gain;
+
+	if (!otp->checksum_valid || !otp->rg_ratio || !otp->bg_ratio)
+		return;
+
+	r_ratio = 0x39C00 / otp->rg_ratio;
+	b_ratio = 0x4DE00 / otp->bg_ratio;
+
+	if (r_ratio > 0x1FF) {
+		if (b_ratio > 0x1FF) {
+			r_gain = r_ratio >> 1;
+			g_gain = 0x100;
+			b_gain = b_ratio >> 1;
+		} else {
+			r_gain = (r_ratio << 8) / b_ratio;
+			g_gain = 0x20000 / b_ratio;
+			b_gain = 0x100;
+		}
+	} else if (b_ratio > 0x1FF) {
+		r_gain = 0x100;
+		g_gain = 0x20000 / r_ratio;
+		b_gain = (b_ratio << 8) / r_ratio;
+	} else if ((0x20000 / r_ratio) >= (0x20000 / b_ratio)) {
+		r_gain = 0x100;
+		g_gain = 0x20000 / r_ratio;
+		b_gain = (b_ratio << 8) / r_ratio;
+	} else {
+		r_gain = (r_ratio << 8) / b_ratio;
+		g_gain = 0x20000 / b_ratio;
+		b_gain = 0x100;
+	}
+
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x0100);
+	write_cmos_sensor_byte(0x6F12, 0x00);
+	mdelay(10);
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x3058);
+	write_cmos_sensor_byte(0x6F12, 0x01);
+	write_cmos_sensor(0x602A, 0x0210);
+	write_cmos_sensor(0x6F12, r_gain);
+	write_cmos_sensor(0x602A, 0x0212);
+	write_cmos_sensor(0x6F12, b_gain);
+	write_cmos_sensor(0x602A, 0x020E);
+	write_cmos_sensor(0x6F12, g_gain);
+	write_cmos_sensor(0x602A, 0x0214);
+	write_cmos_sensor(0x6F12, g_gain);
+	write_cmos_sensor(0x6028, 0x4000);
+	write_cmos_sensor(0x602A, 0x0100);
+	write_cmos_sensor_byte(0x6F12, 0x01);
 }
 
 static void set_dummy(void)
@@ -854,24 +966,18 @@ static void sensor_init(void)
 	write_cmos_sensor(0x3734, 0x0010);
 	write_cmos_sensor(0x3736, 0x0001);
 	write_cmos_sensor(0x3738, 0x0001);
-	//write_cmos_sensor(0x37CC, 0x0000);	//OLD SETTING
-	write_cmos_sensor(0x37CC, 0x0001);	//NEW SETTING
+	write_cmos_sensor(0x37CC, 0x0000);
 	write_cmos_sensor(0x3744, 0x0100);
 	write_cmos_sensor(0x3762, 0x0105);
 	write_cmos_sensor(0x3764, 0x0105);
 	write_cmos_sensor(0x376A, 0x00F0);
-  write_cmos_sensor(0x3058, 0x0100);//2016/01/08
-	write_cmos_sensor(0x3442, 0x0100);	//new setting
 	write_cmos_sensor(0x344A, 0x000F);
 	write_cmos_sensor(0x344C, 0x003D);
-	//write_cmos_sensor(0xF460, 0x0020);  //OLD SETTING
-	write_cmos_sensor(0xF460, 0x0030);  //NEW SETTING
+	write_cmos_sensor(0xF460, 0x0020);
 	write_cmos_sensor(0xF414, 0x24C2);
 	write_cmos_sensor(0xF416, 0x0183);
-	//write_cmos_sensor(0xF468, 0x0405);	//old setting
-	write_cmos_sensor(0xF468, 0x4005);		//new setting
-	//write_cmos_sensor(0x3424, 0x0807); //old setting
-	write_cmos_sensor(0x3424, 0x0A07);	//NEW SETTING
+	write_cmos_sensor(0xF468, 0x0405);
+	write_cmos_sensor(0x3424, 0x0807);
 	write_cmos_sensor(0x3426, 0x0F07);
 	write_cmos_sensor(0x3428, 0x0F07);
 	write_cmos_sensor(0x341E, 0x0804);
@@ -1491,46 +1597,11 @@ static kal_uint32 return_sensor_id(void)
 * GLOBALS AFFECTED
 *
 *************************************************************************/
-//pxs-add 20161116
-int MCNX_MID=0xdd;
-static kal_uint16 S5K3L8_read_MID(void )
-{
-	kal_uint16 temp[2];
-	temp[0] = (read_cmos_sensor_byte2(0x0002) << 8) | read_cmos_sensor_byte2(0x0001);  //
-	temp[1] = read_cmos_sensor_byte2(0x03); // lens id
-	LOG_INF("pxs_mcnx MID = %x  , lens ID =%x \n " , temp[0], temp[1] );	
-	return temp[0];
-}
-
-
-static kal_uint16 S5K3L8GetMID(kal_uint16 *sensorID) 
-{
-    kal_uint16 ret=0;
-    
-	LOG_INF("pxs_mcnx   enterMID S5K3L8GetMID function\n");
-  
-      if((ret=S5K3L8_read_MID())==MCNX_MID )  //mcnx mid =0x31  ; 0xa0
-      {
-      	 	LOG_INF("pxs_mcnx =%x",ret);
-
-      	 *sensorID = S5K3L8_SENSOR_ID ;// 0x30c8;  //
-      }else
-	  {
-	     *sensorID = 0xFFFF;
-	     return ERROR_SENSOR_CONNECT_FAIL;
-	  }
-	   LOG_INF("pxs_mcnx sensorID=0x%x  S5K3L8GetMID  function\n",*sensorID);
-	   
-	  
-    return ERROR_NONE;
-}
-
 static kal_uint32 get_imgsensor_id(UINT32 *sensor_id)
 {
     kal_uint8 i = 0;
     kal_uint8 retry = 2;
 	
-	kal_uint16 moudule_id=0;
     //sensor have two i2c address 0x6c 0x6d & 0x21 0x20, we should detect the module used i2c address
     while (imgsensor_info.i2c_addr_table[i] != 0xff) {
         spin_lock(&imgsensor_drv_lock);
@@ -1558,19 +1629,6 @@ static kal_uint32 get_imgsensor_id(UINT32 *sensor_id)
         *sensor_id = 0xFFFFFFFF;
         return ERROR_SENSOR_CONNECT_FAIL;
     }
-	
-	S5K3L8GetMID(&moudule_id );	
-	if(moudule_id== S5K3L8_SENSOR_ID ){
-	   		LOG_INF("pxs_mcnx success!\n");
-	       *sensor_id = S5K3L8_SENSOR_ID;    
-	   }
-	   else{
-			*sensor_id = 0xFFFFFFFF; 
-            return ERROR_SENSOR_CONNECT_FAIL; 
-	   }
-  
-	   LOG_INF("pxs_mcnx  sensor_id==%x get_imgsensor_id function\n", *sensor_id);
-	
 	
     return ERROR_NONE;
 }
@@ -1623,6 +1681,12 @@ static kal_uint32 open(void)
 
     /* initail sequence write in  */
     sensor_init();
+
+    if (!s5k3l8_otp_read_once) {
+        s5k3l8_otp_read_once = KAL_TRUE;
+        s5k3l8pddl_read_OTP(&s5k3l8_otp);
+    }
+    s5k3l8pddl_apply_OTP(&s5k3l8_otp);
 
     spin_lock(&imgsensor_drv_lock);
 
@@ -2593,6 +2657,3 @@ UINT32 S5K3L8_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc)
 		*pfFunc=&sensor_func;
 	return ERROR_NONE;
 }	/*	S5K3L8_MIPI_RAW_SensorInit	*/
-
-
-

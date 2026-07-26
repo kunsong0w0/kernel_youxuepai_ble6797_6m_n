@@ -60,6 +60,7 @@
 /* #define HRT_DEBUG */
 
 int dispsys_hrt_calc(disp_layer_info *disp_info);
+int dispsys_hrt_calc_kernel(disp_layer_info *disp_info);
 
 typedef struct hrt_sort_entry_t {
 	struct hrt_sort_entry_t *head, *tail;

@@ -1111,17 +1111,9 @@ int copy_layer_info_to_user(disp_layer_info *disp_info_user)
 	return ret;
 }
 
-int dispsys_hrt_calc(disp_layer_info *disp_info_user)
+static int calculate_hrt(void)
 {
 	int ret;
-
-	if (check_disp_info(disp_info_user) < 0) {
-		DISPERR("check_disp_info fail\n");
-		return -EFAULT;
-	}
-
-	if (set_disp_info(disp_info_user))
-		return -EFAULT;
 
 	print_disp_info_to_log_buffer(&disp_info_hrt);
 #ifdef HRT_DEBUG
@@ -1154,6 +1146,72 @@ int dispsys_hrt_calc(disp_layer_info *disp_info_user)
 	disp_info_hrt.hrt_num = MAKE_HRT_NUM(primary_fps, disp_info_hrt.hrt_num);
 #endif
 
-	ret = copy_layer_info_to_user(disp_info_user);
+	return ret;
+}
+
+int dispsys_hrt_calc_kernel(disp_layer_info *disp_info)
+{
+	layer_config *input_config[2] = { NULL, NULL };
+	int disp_idx;
+	int ret = 0;
+
+	if (check_disp_info(disp_info) < 0) {
+		DISPERR("check_disp_info fail\n");
+		return -EFAULT;
+	}
+
+	memcpy(&disp_info_hrt, disp_info, sizeof(disp_info_hrt));
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		if (!disp_info->layer_num[disp_idx])
+			continue;
+
+		input_config[disp_idx] = kmemdup(
+			disp_info->input_config[disp_idx],
+			sizeof(layer_config) * disp_info->layer_num[disp_idx],
+			GFP_KERNEL);
+		if (!input_config[disp_idx]) {
+			ret = -ENOMEM;
+			goto out;
+		}
+		disp_info_hrt.input_config[disp_idx] = input_config[disp_idx];
+	}
+
+	ret = calculate_hrt();
+	disp_info->hrt_num = disp_info_hrt.hrt_num;
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		disp_info->gles_head[disp_idx] =
+			disp_info_hrt.gles_head[disp_idx];
+		disp_info->gles_tail[disp_idx] =
+			disp_info_hrt.gles_tail[disp_idx];
+		if (disp_info->layer_num[disp_idx])
+			memcpy(disp_info->input_config[disp_idx],
+				disp_info_hrt.input_config[disp_idx],
+				sizeof(layer_config) *
+				disp_info->layer_num[disp_idx]);
+	}
+
+out:
+	for (disp_idx = 0; disp_idx < 2; disp_idx++) {
+		kfree(input_config[disp_idx]);
+		disp_info_hrt.input_config[disp_idx] = NULL;
+	}
+	return ret;
+}
+
+int dispsys_hrt_calc(disp_layer_info *disp_info_user)
+{
+	int ret;
+
+	if (check_disp_info(disp_info_user) < 0) {
+		DISPERR("check_disp_info fail\n");
+		return -EFAULT;
+	}
+
+	if (set_disp_info(disp_info_user))
+		return -EFAULT;
+
+	ret = calculate_hrt();
+	if (copy_layer_info_to_user(disp_info_user))
+		ret = -EFAULT;
 	return ret;
 }
