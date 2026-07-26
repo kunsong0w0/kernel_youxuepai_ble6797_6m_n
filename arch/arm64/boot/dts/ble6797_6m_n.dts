@@ -34,6 +34,24 @@
 	#size-cells = <1>;
 	ranges = <0 0 0 0xffffffff>;
 
+	lcm {
+		compatible = "mediatek,mt6797-lcm";
+		pinctrl-names = "default";
+		pinctrl-0 = <&p097_lcm_pins_default>;
+		gpio_lcm_pwr_en = <&pio 86 0>;
+		gpio_lcm_rst_en = <&pio 180 0>;
+		gpio_lcm_bias_en = <&pio 136 0>;
+		gpio_edp_lcm_pwr_en = <&pio 256 0>;
+		gpio_edp_lcm_rst_en = <&pio 62 0>;
+	};
+
+	lcm2 {
+		compatible = "mediatek,mt6797-lcm2";
+		gpio_edp_lcm_pwr_en = <&pio 256 0>;
+		gpio_edp_lcm_rst_en = <&pio 62 0>;
+		gpio_lcd_v18_en = <&pio 86 0>;
+	};
+
 	i2c0@11007000 {
 		bq24261@6b {
 			compatible = "bq24261";
@@ -141,6 +159,38 @@
 				   wdata_edge = /bits/ 8 <MSDC_SMPL_FALLING>;
 	};
 
+};
+
+&i2c1 {
+	dio5632@3e {
+		compatible = "mediatek,dio5632";
+		reg = <0x3e>;
+		status = "okay";
+	};
+};
+
+&pio {
+	p097_lcm_pins_default: p097_lcm_pins_default {
+		pins_lcd_pwr_en {
+			pins = <PINMUX_GPIO86__FUNC_GPIO86>;
+			output-high;
+		};
+
+		pins_lcd_rst_en {
+			pins = <PINMUX_GPIO180__FUNC_GPIO180>;
+			output-high;
+		};
+
+		pins_lcd_bias_en {
+			pins = <PINMUX_GPIO136__FUNC_GPIO136>;
+			output-high;
+		};
+
+		pins_lcd_it_rst_en {
+			pins = <PINMUX_GPIO62__FUNC_GPIO62>;
+			output-low;
+		};
+	};
 };
 
 &odm {

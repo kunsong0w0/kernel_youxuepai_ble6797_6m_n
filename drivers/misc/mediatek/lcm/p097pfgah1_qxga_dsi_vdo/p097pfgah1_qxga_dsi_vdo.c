@@ -14,6 +14,7 @@
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/gpio.h>
+#include <linux/gpio/consumer.h>
 #include <linux/delay.h>
 #include <linux/of_gpio.h>
 #include <linux/platform_device.h>
@@ -35,7 +36,6 @@
 
 extern int dio5632_write_byte(u8 reg, u8 val);
 extern int dio5632_read_byte(u8 reg);
-extern unsigned int upmu_get_rgs_chrdet(void);
 
 /* --------------------------------------------------------------------------- */
 /* Local Variables */
@@ -291,17 +291,20 @@ static void lcm_get_params(LCM_PARAMS *params)
 
 static void lcm_set_gpio_output(int gpio, int value)
 {
-    int ret;
+    struct gpio_desc *desc;
 
     if (!gpio_is_valid(gpio)) {
         pr_err("[Kernel/LCM] invalid GPIO %d\n", gpio);
         return;
     }
 
-    ret = gpio_direction_output(gpio, value);
-    if (ret)
-        pr_err("[Kernel/LCM] GPIO%d output %d failed: %d\n",
-               gpio, value, ret);
+    desc = gpio_to_desc(gpio);
+    if (!desc) {
+        pr_err("[Kernel/LCM] GPIO%d has no descriptor\n", gpio);
+        return;
+    }
+
+    gpiod_set_raw_value(desc, !!value);
 }
 
 /* --------------------------------------------------------------------------- */
@@ -358,20 +361,9 @@ static void lcm_suspend(void)
         return;
     }
 
-    if (upmu_get_rgs_chrdet()) {
-        pr_info("[Kernel/LCM] charger detected, skip suspend\n");
-        return;
-    }
-
     push_table(lcm_suspend_setting,
                sizeof(lcm_suspend_setting) / sizeof(struct LCM_setting_table),
                1);
-    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
-    LCM_MDELAY(20);
-    lcm_set_gpio_output(gpio_lcd_pwr_en, 0);
-    LCM_MDELAY(100);
-    lcm_set_gpio_output(gpio_lcd_bias_en, 0);
-    LCM_MDELAY(20);
 }
 
 static void lcm_resume(void)
@@ -383,19 +375,6 @@ static void lcm_resume(void)
         pr_info("[Kernel/LCM] skip resume in recovery boot\n");
         return;
     }
-
-    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
-    LCM_MDELAY(10);
-    lcm_set_gpio_output(gpio_lcd_pwr_en, 1);
-    LCM_MDELAY(30);
-    lcm_set_gpio_output(gpio_lcd_rst_en, 1);
-    LCM_MDELAY(10);
-    lcm_set_gpio_output(gpio_lcd_rst_en, 0);
-    LCM_MDELAY(10);
-    lcm_set_gpio_output(gpio_lcd_rst_en, 1);
-    LCM_MDELAY(30);
-    lcm_set_gpio_output(gpio_lcd_bias_en, 1);
-    LCM_MDELAY(10);
 
     lcm_dio5632_enable();
     push_table(lcm_initialization_setting,
