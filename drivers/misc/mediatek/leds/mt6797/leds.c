@@ -896,6 +896,26 @@ int mt_brightness_set_pmic(enum mt65xx_led_pmic pmic_type, u32 level, u32 div)
 	return -1;
 }
 
+int mt_mt65xx_battery_green_led_charging_set(int level)
+{
+	int ret;
+
+	/* Factory ble6797_6m_n uses MT6351 ISINK0 for the charge LED. */
+	ret = mt_brightness_set_pmic(MT65XX_LED_PMIC_NLED_ISINK0, level, 0);
+	pr_info("set charging green led on=%d\n", level);
+	return ret;
+}
+
+int mt_mt65xx_battery_blue_led_charging_set(int level)
+{
+	int ret;
+
+	/* The factory kernel exposes both names for the same physical LED. */
+	ret = mt_brightness_set_pmic(MT65XX_LED_PMIC_NLED_ISINK0, level, 0);
+	pr_info("set charging blue led on=%d\n", level);
+	return ret;
+}
+
 int mt_brightness_set_pmic_duty_store(u32 level, u32 div)
 {
 	return -1;

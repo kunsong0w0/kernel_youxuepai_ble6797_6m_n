@@ -92,6 +92,10 @@
 #include "mtk_pep_intf.h"
 #include "mtk_pep20_intf.h"
 
+#ifdef CONFIG_MTK_BQ24296_SUPPORT
+extern int mt_mt65xx_battery_green_led_charging_set(int level);
+#endif
+
 #ifdef CONFIG_TCPC_CLASS
 #include "tcpm.h"
 #endif
@@ -2938,6 +2942,11 @@ void do_chrdet_int_task(void)
 			battery_log(BAT_LOG_CRTI, "[do_chrdet_int_task] charger NOT exist!\n");
 			BMT_status.charger_exist = KAL_FALSE;
 
+#ifdef CONFIG_MTK_BQ24296_SUPPORT
+			/* The factory Umix6 charge LED is MT6351 ISINK0. */
+			mt_mt65xx_battery_green_led_charging_set(0);
+#endif
+
 			/* Reset AICR's upper bound calculated by AICL */
 			mtk_chr_reset_aicr_upper_bound();
 
@@ -3069,7 +3078,24 @@ void BAT_thread(void)
 	if (BMT_status.charger_exist == KAL_TRUE) {
 		mt_battery_CheckBatteryStatus();
 		mt_battery_charging_algorithm();
+
+#ifdef CONFIG_MTK_BQ24296_SUPPORT
+		/*
+		 * Charger detection can change while the charging algorithm is
+		 * running, so recheck it before enabling the indicator.
+		 */
+		if (BMT_status.charger_exist == KAL_TRUE &&
+		    BMT_status.UI_SOC2 != 100)
+			mt_mt65xx_battery_green_led_charging_set(1);
+		else
+			mt_mt65xx_battery_green_led_charging_set(0);
+#endif
 	}
+
+#ifdef CONFIG_MTK_BQ24296_SUPPORT
+	if (BMT_status.charger_exist == KAL_FALSE)
+		mt_mt65xx_battery_green_led_charging_set(0);
+#endif
 
 	mt_kpoc_power_off_check();
 }
