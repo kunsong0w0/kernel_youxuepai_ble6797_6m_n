@@ -69,7 +69,7 @@ static DEFINE_SPINLOCK(imgsensor_drv_lock);
 static imgsensor_info_struct imgsensor_info = {
 	.sensor_id = S5K3L8_SENSOR_ID,		//Sensor ID Value: 0x30C8//record sensor id defined in Kd_imgsensor.h
 
-	.checksum_value = 0xba395b5c, //0x49c09f86,		//checksum value for Camera Auto Test
+	.checksum_value = 0x49c09f86,		//checksum value for Camera Auto Test
 
 	.pre = {
 		.pclk = 560000000,				//record different mode's pclk
@@ -77,7 +77,7 @@ static imgsensor_info_struct imgsensor_info = {
 		.framelength = 3206,			//record different mode's framelength
 		.startx= 0,					//record different mode's startx of grabwindow
 		.starty = 0,					//record different mode's starty of grabwindow
-		.grabwindow_width  = 2104,		//record different mode's width of grabwindow
+		.grabwindow_width  = 2096,		//record different mode's width of grabwindow
 		.grabwindow_height = 1560,		//record different mode's height of grabwindow
 		/*	 following for MIPIDataLowPwr2HighSpeedSettleDelayCount by different scenario	*/
 		.mipi_data_lp2hs_settle_dc = 85,
@@ -360,17 +360,6 @@ static kal_uint16 read_cmos_sensor_byte(kal_uint16 addr)
 
 
     iReadRegI2C(pu_send_cmd , 2, (u8*)&get_byte,1,imgsensor.i2c_write_id);
-    return get_byte;
-}
-
-//pxs-add 20161116
-static kal_uint16 read_cmos_sensor_byte2(kal_uint16 addr)
-{
-    kal_uint16 get_byte=0;
-    char pu_send_cmd[2] = {(char)(addr >> 8) , (char)(addr & 0xFF) };
-
-    //kdSetI2CSpeed(I2C_SPEED); // Add this func to set i2c speed by each sensor
-    iReadRegI2C(pu_send_cmd , 2, (u8*)&get_byte,1,0xb0);  //EEPROM_WRITE_ID
     return get_byte;
 }
 
@@ -1491,46 +1480,11 @@ static kal_uint32 return_sensor_id(void)
 * GLOBALS AFFECTED
 *
 *************************************************************************/
-//pxs-add 20161116
-int MCNX_MID=0xdd;
-static kal_uint16 S5K3L8_read_MID(void )
-{
-	kal_uint16 temp[2];
-	temp[0] = (read_cmos_sensor_byte2(0x0002) << 8) | read_cmos_sensor_byte2(0x0001);  //
-	temp[1] = read_cmos_sensor_byte2(0x03); // lens id
-	LOG_INF("pxs_mcnx MID = %x  , lens ID =%x \n " , temp[0], temp[1] );	
-	return temp[0];
-}
-
-
-static kal_uint16 S5K3L8GetMID(kal_uint16 *sensorID) 
-{
-    kal_uint16 ret=0;
-    
-	LOG_INF("pxs_mcnx   enterMID S5K3L8GetMID function\n");
-  
-      if((ret=S5K3L8_read_MID())==MCNX_MID )  //mcnx mid =0x31  ; 0xa0
-      {
-      	 	LOG_INF("pxs_mcnx =%x",ret);
-
-      	 *sensorID = S5K3L8_SENSOR_ID ;// 0x30c8;  //
-      }else
-	  {
-	     *sensorID = 0xFFFF;
-	     return ERROR_SENSOR_CONNECT_FAIL;
-	  }
-	   LOG_INF("pxs_mcnx sensorID=0x%x  S5K3L8GetMID  function\n",*sensorID);
-	   
-	  
-    return ERROR_NONE;
-}
-
 static kal_uint32 get_imgsensor_id(UINT32 *sensor_id)
 {
     kal_uint8 i = 0;
     kal_uint8 retry = 2;
 	
-	kal_uint16 moudule_id=0;
     //sensor have two i2c address 0x6c 0x6d & 0x21 0x20, we should detect the module used i2c address
     while (imgsensor_info.i2c_addr_table[i] != 0xff) {
         spin_lock(&imgsensor_drv_lock);
@@ -1558,19 +1512,6 @@ static kal_uint32 get_imgsensor_id(UINT32 *sensor_id)
         *sensor_id = 0xFFFFFFFF;
         return ERROR_SENSOR_CONNECT_FAIL;
     }
-	
-	S5K3L8GetMID(&moudule_id );	
-	if(moudule_id== S5K3L8_SENSOR_ID ){
-	   		LOG_INF("pxs_mcnx success!\n");
-	       *sensor_id = S5K3L8_SENSOR_ID;    
-	   }
-	   else{
-			*sensor_id = 0xFFFFFFFF; 
-            return ERROR_SENSOR_CONNECT_FAIL; 
-	   }
-  
-	   LOG_INF("pxs_mcnx  sensor_id==%x get_imgsensor_id function\n", *sensor_id);
-	
 	
     return ERROR_NONE;
 }
@@ -2593,5 +2534,3 @@ UINT32 S5K3L8_MIPI_RAW_SensorInit(PSENSOR_FUNCTION_STRUCT *pfFunc)
 		*pfFunc=&sensor_func;
 	return ERROR_NONE;
 }	/*	S5K3L8_MIPI_RAW_SensorInit	*/
-
-
