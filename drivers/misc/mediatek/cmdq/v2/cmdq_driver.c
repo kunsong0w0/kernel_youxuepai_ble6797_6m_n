@@ -1003,6 +1003,16 @@ static int cmdq_probe(struct platform_device *pDevice)
 	}
 #endif
 
+	/*
+	 * The MT6797 DpFramework shipped on Umix6 opens /proc/mtk_cmdq and
+	 * issues the regular CMDQ ioctls through it.  Keep the legacy procfs
+	 * endpoint in addition to /dev/mtk_cmdq for that userspace ABI.
+	 */
+	if (NULL == proc_create(CMDQ_DRIVER_DEVICE_NAME, 0644, NULL, &cmdqOP)) {
+		CMDQ_ERR("CMDQ procfs node create failed\n");
+		return -EFAULT;
+	}
+
 	/* proc debug access point */
 	cmdq_create_debug_entries();
 
