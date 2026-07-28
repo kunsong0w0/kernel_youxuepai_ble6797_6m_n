@@ -52,6 +52,19 @@
 		gpio_lcd_v18_en = <&pio 86 0>;
 	};
 
+	smartpa {
+		compatible = "mediatek,smartpa-tfa9890";
+		pinctrl-names = "smartpa_rst_pullhigh",
+				"smartpa_rst_pulllow",
+				"smartpa_pwr_pullhigh",
+				"smartpa_pwr_pulllow";
+		pinctrl-0 = <&smartpa_rst_high>;
+		pinctrl-1 = <&smartpa_rst_low>;
+		pinctrl-2 = <&smartpa_pwr_high>;
+		pinctrl-3 = <&smartpa_pwr_low>;
+		status = "okay";
+	};
+
 	i2c0@11007000 {
 		bq24261@6b {
 			compatible = "bq24261";
@@ -616,8 +629,7 @@ status = "okay";
 		/*1:ACC mode, 2:low cost without in bias, 6:low cost with in bias*/
 		accdet-mic-mode = <2>;
 		/*0--MD_MAX--UP_MAX--DW_MAX*/
-		headset-three-key-threshold = <0 80 220 400>;
-		headset-three-key-threshold-CDD = <0 192 306 600>;
+		headset-three-key-threshold = <0 80 200 500>;
 		/*0--MD_MAX--VOICE_MAX--UP_MAX--DW_MAX*/
 		headset-four-key-threshold = <0 58 121 192 400>;
 		/* ACCDET GPIO standardization ACC mode use */
@@ -634,6 +646,38 @@ status = "okay";
 			pins = <PINMUX_GPIO92__FUNC_EINT15>;
 			slew-rate = <0>;
 			bias-disable;
+		};
+	};
+
+	smartpa_rst_high: pin_smartpa_rst_high {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO91__FUNC_GPIO91>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	smartpa_rst_low: pin_smartpa_rst_low {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO91__FUNC_GPIO91>;
+			slew-rate = <1>;
+			output-low;
+		};
+	};
+
+	smartpa_pwr_high: pin_smartpa_pwr_high {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO93__FUNC_GPIO93>;
+			slew-rate = <1>;
+			output-high;
+		};
+	};
+
+	smartpa_pwr_low: pin_smartpa_pwr_low {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO93__FUNC_GPIO93>;
+			slew-rate = <1>;
+			output-low;
 		};
 	};
 };
@@ -704,6 +748,7 @@ status = "okay";
 			"aud_clk_mosi_on",
 			"aud_smartpa_mode0",
 			"aud_smartpa_mode1",
+			"aud_smartpa_mode2",
 			"aud_smartpa_mode3",
 			"aud_tdm_mode0",
 			"aud_tdm_mode1",
@@ -725,23 +770,24 @@ status = "okay";
 	pinctrl-1 = <&aud_clk_mosi_on>;
 	pinctrl-2 = <&aud_pins_smartpa_mode0>;
 	pinctrl-3 = <&aud_pins_smartpa_mode1>;
-	pinctrl-4 = <&aud_pins_smartpa_mode3>;
-	pinctrl-5 = <&aud_pins_tdm_mode0>;
-	pinctrl-6 = <&aud_pins_tdm_mode1>;
-	pinctrl-7 = <&aud_pins_hpdepop_high>;
-	pinctrl-8 = <&aud_pins_hpdepop_low>;
-	pinctrl-9 = <&aud_dat_miso_off>;
-	pinctrl-10 = <&aud_dat_miso_on>;
-	pinctrl-11 = <&aud_dat_mosi_off>;
-	pinctrl-12 = <&aud_dat_mosi_on>;
-	pinctrl-13 = <&vow_dat_miso_off>;
-	pinctrl-14 = <&vow_dat_miso_on>;
-	pinctrl-15 = <&vow_clk_miso_off>;
-	pinctrl-16 = <&vow_clk_miso_on>;
-	pinctrl-17 = <&anc_dat_mosi_off>;
-	pinctrl-18 = <&anc_dat_mosi_on>;
-	pinctrl-19 = <&aud_pins_hpdepop_high_e2>;
-	pinctrl-20 = <&aud_pins_hpdepop_low_e2>;
+	pinctrl-4 = <&aud_pins_smartpa_mode2>;
+	pinctrl-5 = <&aud_pins_smartpa_mode3>;
+	pinctrl-6 = <&aud_pins_tdm_mode0>;
+	pinctrl-7 = <&aud_pins_tdm_mode1>;
+	pinctrl-8 = <&aud_pins_hpdepop_high>;
+	pinctrl-9 = <&aud_pins_hpdepop_low>;
+	pinctrl-10 = <&aud_dat_miso_off>;
+	pinctrl-11 = <&aud_dat_miso_on>;
+	pinctrl-12 = <&aud_dat_mosi_off>;
+	pinctrl-13 = <&aud_dat_mosi_on>;
+	pinctrl-14 = <&vow_dat_miso_off>;
+	pinctrl-15 = <&vow_dat_miso_on>;
+	pinctrl-16 = <&vow_clk_miso_off>;
+	pinctrl-17 = <&vow_clk_miso_on>;
+	pinctrl-18 = <&anc_dat_mosi_off>;
+	pinctrl-19 = <&anc_dat_mosi_on>;
+	pinctrl-20 = <&aud_pins_hpdepop_high_e2>;
+	pinctrl-21 = <&aud_pins_hpdepop_low_e2>;
 	status = "okay";
 };
 
@@ -779,6 +825,21 @@ status = "okay";
 		};
 		pins_cmd1_dat {
 			pins = <PINMUX_GPIO70__FUNC_I2S0_BCK>;
+		};
+		pins_cmd2_dat {
+			pins = <PINMUX_GPIO72__FUNC_I2S0_DI>;
+		};
+		pins_cmd3_dat {
+			pins = <PINMUX_GPIO73__FUNC_I2S3_DO>;
+		};
+	};
+
+	aud_pins_smartpa_mode2: aud_pins_smartpa_mode2 {
+		pins_cmd0_dat {
+			pins = <PINMUX_GPIO69__FUNC_I2S3_LRCK>;
+		};
+		pins_cmd1_dat {
+			pins = <PINMUX_GPIO70__FUNC_I2S3_BCK>;
 		};
 		pins_cmd2_dat {
 			pins = <PINMUX_GPIO72__FUNC_I2S0_DI>;
@@ -1842,6 +1903,17 @@ status = "okay";
 &i2c0 {
 	/* Factory Umix6 DTB runs the BQ24296 bus at 100 kHz. */
 	clock-frequency = <100000>;
+};
+
+&i2c5 {
+	/* Factory Umix6 DTB exposes the TFA9890 bridge on I2C5 at 100 kHz. */
+	clock-frequency = <100000>;
+
+	smart_pa@6e {
+		compatible = "mediatek,smart_pa";
+		reg = <0x6e>;
+		status = "okay";
+	};
 };
 
 /*
