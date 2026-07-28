@@ -75,6 +75,7 @@ enum audio_system_gpio_type {
 	GPIO_ANC_DAT_MOSI_ON,
 	GPIO_SMARTPA_MODE0,
 	GPIO_SMARTPA_MODE1,
+	GPIO_SMARTPA_MODE2,
 	GPIO_SMARTPA_MODE3,
 	GPIO_TDM_MODE0,
 	GPIO_TDM_MODE1,
@@ -114,6 +115,7 @@ static struct audio_gpio_attr aud_gpios[GPIO_NUM] = {
 
 	[GPIO_SMARTPA_MODE0] = {"aud_smartpa_mode0", false, NULL},
 	[GPIO_SMARTPA_MODE1] = {"aud_smartpa_mode1", false, NULL},
+	[GPIO_SMARTPA_MODE2] = {"aud_smartpa_mode2", false, NULL},
 	[GPIO_SMARTPA_MODE3] = {"aud_smartpa_mode3", false, NULL},
 	[GPIO_TDM_MODE0] = {"aud_tdm_mode0", false, NULL},
 	[GPIO_TDM_MODE1] = {"aud_tdm_mode1", false, NULL},
@@ -335,6 +337,13 @@ int AudDrv_GPIO_SMARTPA_Select(int mode)
 		mt_set_gpio_mode(72 | 0x80000000, GPIO_MODE_01);
 		mt_set_gpio_mode(73 | 0x80000000, GPIO_MODE_01);
 		break;
+	case 2:
+		mt_set_gpio_mode(69 | 0x80000000, GPIO_MODE_02);
+		mt_set_gpio_mode(70 | 0x80000000, GPIO_MODE_02);
+		mt_set_gpio_mode(71 | 0x80000000, GPIO_MODE_02);
+		mt_set_gpio_mode(72 | 0x80000000, GPIO_MODE_02);
+		mt_set_gpio_mode(73 | 0x80000000, GPIO_MODE_02);
+		break;
 	case 3:
 		mt_set_gpio_mode(69 | 0x80000000, GPIO_MODE_03);
 		mt_set_gpio_mode(70 | 0x80000000, GPIO_MODE_03);
@@ -349,12 +358,23 @@ int AudDrv_GPIO_SMARTPA_Select(int mode)
 #else
 	switch (mode) {
 	case 0:
+		if (!aud_gpios[GPIO_SMARTPA_MODE0].gpio_prepare)
+			return -EPROBE_DEFER;
 		AudDrv_GPIO_Select(GPIO_SMARTPA_MODE0);
 		break;
 	case 1:
+		if (!aud_gpios[GPIO_SMARTPA_MODE1].gpio_prepare)
+			return -EPROBE_DEFER;
 		AudDrv_GPIO_Select(GPIO_SMARTPA_MODE1);
 		break;
+	case 2:
+		if (!aud_gpios[GPIO_SMARTPA_MODE2].gpio_prepare)
+			return -EPROBE_DEFER;
+		AudDrv_GPIO_Select(GPIO_SMARTPA_MODE2);
+		break;
 	case 3:
+		if (!aud_gpios[GPIO_SMARTPA_MODE3].gpio_prepare)
+			return -EPROBE_DEFER;
 		AudDrv_GPIO_Select(GPIO_SMARTPA_MODE3);
 		break;
 	default:
