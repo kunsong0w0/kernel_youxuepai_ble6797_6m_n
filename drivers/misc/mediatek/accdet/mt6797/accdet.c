@@ -44,7 +44,7 @@ struct headset_mode_settings *cust_headset_settings;
 #define ACCDET_DEBUG(format, args...)	pr_debug(format, ##args)
 #define ACCDET_INFO(format, args...)	pr_info(format, ##args)
 #define ACCDET_ERROR(format, args...)	pr_info(format, ##args)
-#define JUST_INPUT_NO_SWITCH  0
+#define JUST_INPUT_NO_SWITCH  1
 #if JUST_INPUT_NO_SWITCH
 static struct switch_dev accdet_data;
 #endif
@@ -143,6 +143,9 @@ int accdet_read_audio_res(unsigned int res_value)
 		accdet_status = LINE_OUT;
 		/* update state */
 		send_accdet_status_event(cable_type, 1);
+#if JUST_INPUT_NO_SWITCH
+		switch_set_state((struct switch_dev *)&accdet_data, cable_type);
+#endif
 		ACCDET_DEBUG("[accdet_read_audio_res]update state:%d\n", cable_type);
 	}
 	mutex_unlock(&accdet_eint_irq_sync_mutex);
@@ -284,6 +287,9 @@ static inline void headset_plug_out(void)
 		ACCDET_DEBUG(" [accdet] headset_plug_out send key = %d release\n", cur_key);
 		cur_key = 0;
 	}
+#if JUST_INPUT_NO_SWITCH
+	switch_set_state((struct switch_dev *)&accdet_data, cable_type);
+#endif
 	ACCDET_DEBUG(" [accdet] set state in cable_type = NO_DEVICE\n");
 
 }
@@ -1165,10 +1171,13 @@ static void accdet_work_callback(struct work_struct *work)
 #endif
 #endif
 	mutex_lock(&accdet_eint_irq_sync_mutex);
-	if (1 == eint_accdet_sync_flag)
+	if (1 == eint_accdet_sync_flag) {
 		send_accdet_status_event(cable_type, 1);
-	else
-		ACCDET_DEBUG("[Accdet] Headset has plugged out don't set accdet state\n");
+#if JUST_INPUT_NO_SWITCH
+		switch_set_state((struct switch_dev *)&accdet_data, cable_type);
+#endif
+	} else
+		ACCDET_DEBUG("Headset has plugged out don't set accdet state\n");
 	mutex_unlock(&accdet_eint_irq_sync_mutex);
 	ACCDET_DEBUG(" [accdet] set state in cable_type  status\n");
 
@@ -1599,6 +1608,19 @@ int mt_accdet_probe(struct platform_device *dev)
 
 	ACCDET_INFO("[Accdet]accdet_probe begin!\n");
 
+	/*--------------------------------------------------------------------
+	// below register accdet as switch class
+	//------------------------------------------------------------------*/
+#if JUST_INPUT_NO_SWITCH
+	accdet_data.name = "h2w";
+	accdet_data.index = 0;
+	accdet_data.state = NO_DEVICE;
+	ret = switch_dev_register(&accdet_data);
+	if (ret) {
+		ACCDET_ERROR("switch_dev_register returned:%d!\n", ret);
+		return 1;
+	}
+#endif
 	/*----------------------------------------------------------------------
 	// Create normal device for auido use
 	//--------------------------------------------------------------------*/
@@ -1708,6 +1730,9 @@ void mt_accdet_remove(void)
 	destroy_workqueue(accdet_eint_workqueue);
 #endif
 	destroy_workqueue(accdet_workqueue);
+#if JUST_INPUT_NO_SWITCH
+	switch_dev_unregister(&accdet_data);
+#endif
 	device_del(accdet_nor_device);
 	class_destroy(accdet_class);
 	cdev_del(accdet_cdev);
@@ -1811,6 +1836,11 @@ void mt_accdet_pm_restore_noirq(void)
 		ACCDET_DEBUG("[Accdet]accdet_pm_restore_noirq: accdet current status error!\n");
 		break;
 	}
+
+#if JUST_INPUT_NO_SWITCH
+	switch_set_state((struct switch_dev *)&accdet_data, cable_type);
+#endif
+
 	if (cable_type == NO_DEVICE) {
 #ifdef CONFIG_ACCDET_PIN_RECOGNIZATION
 		init_timer(&accdet_disable_ipoh_timer);
