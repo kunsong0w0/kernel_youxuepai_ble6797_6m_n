@@ -86,7 +86,7 @@ int ps_data_report(int value, int status)
 	struct sensor_event event;
 	memset(&event, 0, sizeof(struct sensor_event));
 
-	pr_warn("[ALS/PS]ps_data_report! %d, %d\n", value, status);
+	ALSPS_LOG("ps_data_report: %d, %d\n", value, status);
 	event.flush_action = DATA_ACTION;
 	event.word[0] = value + 1;
 	event.status = status;
@@ -548,7 +548,6 @@ static int ps_enable_and_batch(void)
 	if (cxt->ps_power == 1 && cxt->ps_enable == 0) {
 		ALSPS_LOG("PS disable\n");
 		/* stop polling firstly, if needed */
-#if 0
 		if (cxt->ps_ctl.is_report_input_direct == false
 			&& cxt->is_ps_polling_run == true) {
 			smp_mb();/* for memory barrier */
@@ -559,7 +558,6 @@ static int ps_enable_and_batch(void)
 			cxt->is_ps_polling_run = false;
 			ALSPS_LOG("ps stop polling done\n");
 		}
-#endif
 		/* turn off the ps_power */
 		err = cxt->ps_ctl.enable_nodata(0);
 		if (err) {
@@ -600,25 +598,28 @@ static int ps_enable_and_batch(void)
 		}
 		ALSPS_LOG("ps set ODR, fifo latency done\n");
 		/* start polling, if needed */
-#if 0
 		if (cxt->ps_ctl.is_report_input_direct == false) {
-			int mdelay = cxt->ps_delay_ns;
+			u64 delay_ns = cxt->ps_delay_ns;
+			unsigned int delay_ms;
 
-			do_div(mdelay, 1000000);
-			atomic_set(&cxt->delay_ps, mdelay);
+			do_div(delay_ns, 1000000);
+			delay_ms = max_t(unsigned int, delay_ns, 1);
+			atomic_set(&cxt->delay_ps, delay_ms);
 			/* the first sensor start polling timer */
 			if (cxt->is_ps_polling_run == false) {
-				mod_timer(&cxt->timer_ps, jiffies + atomic_read(&cxt->delay_ps)/(1000/HZ));
 				cxt->is_ps_polling_run = true;
 				cxt->is_ps_first_data_after_enable = true;
+				cxt->is_get_valid_ps_data_after_enable = false;
 			}
+			mod_timer(&cxt->timer_ps, jiffies +
+				  max_t(unsigned long,
+					msecs_to_jiffies(atomic_read(&cxt->delay_ps)),
+					1));
 			ALSPS_LOG("ps set polling delay %d ms\n", atomic_read(&cxt->delay_ps));
 		} else {
 			/* report an default value firstly */
 			ps_data_report(1, 3);
 		}
-#endif
-		ps_data_report(1, SENSOR_STATUS_ACCURACY_HIGH);
 		ALSPS_LOG("PS batch done\n");
 	}
 	/* just for debug, remove it when everything is ok */
@@ -654,7 +655,7 @@ static ssize_t ps_store_active(struct device *dev, struct device_attribute *attr
 err_out:
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	ALSPS_LOG(" ps_store_active done\n");
-	return err;
+	return err ? err : count;
 }
 /*----------------------------------------------------------------------------*/
 static ssize_t ps_show_active(struct device *dev,
@@ -724,7 +725,7 @@ static ssize_t ps_store_batch(struct device *dev, struct device_attribute *attr,
 #endif
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	ALSPS_LOG("ps_store_batch done: %d\n", cxt->is_ps_batch_enable);
-	return err;
+	return err ? err : count;
 }
 
 static ssize_t ps_show_batch(struct device *dev,

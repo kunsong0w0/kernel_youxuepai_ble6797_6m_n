@@ -44,6 +44,9 @@ struct ltr559_hw {
 	unsigned int als_level[LTR559_CUST_ALS_LEVEL - 1];
 	unsigned int als_value[LTR559_CUST_ALS_LEVEL];
 	unsigned int ps_threshold;
+	unsigned int ps_distance_h;
+	unsigned int ps_distance_v;
+	unsigned int ps_distance_v_180;
 	unsigned int als_window_loss;
 	unsigned int ps_threshold_high;
 	unsigned int ps_threshold_low;
@@ -97,6 +100,21 @@ static int ltr559_get_dts_config(struct device_node *node,
 		hw->ps_threshold_high = val;
 	if (!of_property_read_u32(node, "ps_threshold_low", &val))
 		hw->ps_threshold_low = val;
+	ret = of_property_read_u32(node, "noah,ps-distance-h", &val);
+	if (ret)
+		return ret;
+	hw->ps_distance_h = val;
+	ret = of_property_read_u32(node, "noah,ps-distance-v", &val);
+	if (ret)
+		return ret;
+	hw->ps_distance_v = val;
+	ret = of_property_read_u32(node, "noah,ps-distance-v-180", &val);
+	if (ret)
+		return ret;
+	hw->ps_distance_v_180 = val;
+	if (hw->ps_distance_h >= hw->ps_distance_v ||
+	    hw->ps_distance_v >= hw->ps_distance_v_180)
+		return -EINVAL;
 
 	ret = of_property_read_u32_array(node, "als_level", hw->als_level,
 					 ARRAY_SIZE(hw->als_level));
@@ -122,10 +140,6 @@ static int ltr559_get_dts_config(struct device_node *node,
 #define LTR559_DEV_NAME   "ltr559"
 
 #define SUPPORT_PSENSOR
-
-#ifdef SUPPORT_PSENSOR
-#define GN_MTK_BSP_PS_DYNAMIC_CALI
-#endif
 /*----------------------------------------------------------------------------*/
 #define APS_TAG                  "[ltr559] "
 #define APS_FUN(f)               pr_debug(APS_TAG "%s\n", __func__)
@@ -474,11 +488,9 @@ EXIT_ERR:
 //static int ltr559_ps_enable(int gainrange)
 static int ltr559_ps_enable(struct i2c_client *client, int enable)
 {
-	//struct ltr559_priv *obj = ltr559_obj;
 	u8 regdata;
 	int err;
 
-	//int setgain;
 	APS_LOG("%s ...start!\n", __func__);
 
 	err = ltr559_i2c_write_reg(LTR559_PS_LED, 0x7F);
@@ -487,7 +499,7 @@ static int ltr559_ps_enable(struct i2c_client *client, int enable)
 		return err;
 	}
 
-	err = ltr559_i2c_write_reg(LTR559_PS_N_PULSES, 0x08);
+	err = ltr559_i2c_write_reg(LTR559_PS_N_PULSES, 0x7F);
 	if (err < 0) {
 		APS_LOG("ltr559 set ps pulse error\n");
 		return err;
@@ -499,29 +511,11 @@ static int ltr559_ps_enable(struct i2c_client *client, int enable)
 		return err;
 	}
 
-	err = ltr559_i2c_write_reg(LTR559_INTERRUPT, 0x01);
-	if (err < 0) {
-		APS_LOG("ltr559 set ps pulse error\n");
-		return err;
-	}
-
-	err = ltr559_i2c_write_reg(LTR559_INTERRUPT_PERSIST, 0x10);
-	if (err < 0) {
-		APS_LOG("ltr559 set ps pulse error\n");
-		return err;
-	}
-
-	regdata = ltr559_i2c_read_reg(LTR559_PS_CONTR);
-
-	if (enable == 1) {
-		APS_LOG("PS: enable ps only\n");
-
-		regdata |= 0x03;
-	} else {
-		APS_LOG("PS: disable ps only\n");
-
-		regdata &= 0xfc;
-	}
+	/*
+	 * Match the factory ltr558_ps_power() path for the fitted LTR507ALS:
+	 * 0x0e enables PS and 0x00 puts it in standby.
+	 */
+	regdata = enable ? 0x0E : 0x00;
 
 	err = ltr559_i2c_write_reg(LTR559_PS_CONTR, regdata);
 	if (err < 0) {
@@ -529,19 +523,6 @@ static int ltr559_ps_enable(struct i2c_client *client, int enable)
 		return err;
 	}
 	msleep(WAKEUP_DELAY);
-
-	regdata = ltr559_i2c_read_reg(LTR559_PS_CONTR);
-
-#ifdef GN_MTK_BSP_PS_DYNAMIC_CALI
-
-	if (regdata & 0x02) {
-		if (ltr559_dynamic_calibrate() < 0)
-			return -1;
-	}
-
-	ltr559_ps_set_thres();
-
-#endif
 
 	return 0;
 
@@ -551,7 +532,7 @@ static int ltr559_ps_read(struct i2c_client *client, u16 *data)
 {
 	int psval_lo, psval_hi, psdata;
 
-	psval_lo = ltr559_i2c_read_reg(LTR559_PS_DATA_0);
+	psval_lo = ltr559_i2c_read_reg(LTR507_PS_DATA_0);
 	APS_DBG("ps_rawdata_psval_lo = %d\n", psval_lo);
 	if (psval_lo < 0) {
 
@@ -559,7 +540,7 @@ static int ltr559_ps_read(struct i2c_client *client, u16 *data)
 		psdata = psval_lo;
 		goto out;
 	}
-	psval_hi = ltr559_i2c_read_reg(LTR559_PS_DATA_1);
+	psval_hi = ltr559_i2c_read_reg(LTR507_PS_DATA_1);
 	APS_DBG("ps_rawdata_psval_hi = %d\n", psval_hi);
 
 	if (psval_hi < 0) {
@@ -578,6 +559,26 @@ out:
 	final_prox_val = psdata;
 
 	return psdata;
+}
+
+static int ltr507_ps_distance(struct ltr559_priv *obj, u16 raw)
+{
+	/*
+	 * Reconstructed from factory ltr558_ps_read().  The three thresholds
+	 * are the device's Noah EEPROM calibration records 6, 4 and 5.
+	 *
+	 * TODO: restore noah_eeprom_readdata() support so calibration is read
+	 * from persistent storage instead of the per-device DTS fallback.
+	 */
+	if (raw > 0x7f7)
+		return 0;
+	if (raw > obj->hw->ps_distance_v_180)
+		return 5;
+	if (raw > obj->hw->ps_distance_v)
+		return 15;
+	if (raw > obj->hw->ps_distance_h)
+		return 20;
+	return 25;
 }
 #endif
 
@@ -1386,7 +1387,7 @@ static int ltr559_devinit(void)
 		return res;
 	}
 
-	res = ltr559_i2c_write_reg(LTR559_PS_N_PULSES, 0x08);
+	res = ltr559_i2c_write_reg(LTR559_PS_N_PULSES, 0x7F);
 	if (res < 0) {
 		APS_LOG("ltr559 set ps pulse error\n");
 		return res;
@@ -1635,7 +1636,7 @@ static int ps_enable_nodata(int en)
 {
 	int res = 0;
 
-	APS_LOG("ltr559_obj als enable value = %d\n", en);
+	APS_LOG("ltr559_obj ps enable value = %d\n", en);
 
 	mutex_lock(&ltr559_mutex);
 	if (en)
@@ -1652,7 +1653,7 @@ static int ps_enable_nodata(int en)
 
 	res = ltr559_ps_enable(ltr559_obj->client, en);
 	if (res) {
-		APS_ERR("als_enable_nodata is failed!!\n");
+		APS_ERR("ps_enable_nodata is failed!!\n");
 		return -1;
 	}
 	return 0;
@@ -1688,9 +1689,7 @@ static int ps_get_data(int *value, int *status)
 	if (err)
 		err = -1;
 	else {
-		*value = ltr559_get_ps_value(ltr559_obj, ltr559_obj->ps);
-		if (*value < 0)
-			err = -1;
+		*value = ltr507_ps_distance(ltr559_obj, ltr559_obj->ps);
 		*status = SENSOR_STATUS_ACCURACY_MEDIUM;
 	}
 
@@ -2386,6 +2385,7 @@ static int ltr559_i2c_probe(struct i2c_client *client,
 	ps_ctl.flush = ps_flush;
 	ps_ctl.is_report_input_direct = false;
 	ps_ctl.is_support_batch = false;
+	ps_ctl.is_polling_mode = true;
 	err = ps_register_control_path(&ps_ctl);
 	if (err) {
 		APS_ERR("register fail = %d\n", err);

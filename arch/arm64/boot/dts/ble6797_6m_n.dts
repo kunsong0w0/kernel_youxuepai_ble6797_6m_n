@@ -1982,9 +1982,18 @@ status = "okay";
 		als_value = <10 10 10 15 20 35 55 80 100 360
 				600 900 1350 2000 3500 4500 8000
 				8000 10000 10000>;
-		ps_threshold_high = <500>;
-		ps_threshold_low = <200>;
-		ps_threshold = <900>;
+		/*
+		 * Factory Noah EEPROM calibration records for this Umix6:
+		 * horizontal=262, vertical=299, vertical-180=546.
+		 * TODO: replace the DTS fallback when the Noah EEPROM reader is
+		 * migrated into this kernel tree.
+		 */
+		ps_threshold_high = <546>;
+		ps_threshold_low = <262>;
+		ps_threshold = <299>;
+		noah,ps-distance-h = <262>;
+		noah,ps-distance-v = <299>;
+		noah,ps-distance-v-180 = <546>;
 		is_batch_supported_ps = <0>;
 		is_batch_supported_als = <0>;
 		status = "okay";
