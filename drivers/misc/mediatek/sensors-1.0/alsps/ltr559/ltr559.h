@@ -48,6 +48,14 @@
 #define LTR559_PS_DATA_0	0x8D
 #define LTR559_PS_DATA_1	0x8E
 
+/*
+ * The Umix6 factory kernel identifies the fitted part as LTR507ALS and
+ * reads its proximity ADC from 0x8b/0x8c (ltr558_ps_read), not from the
+ * generic LTR559 0x8d/0x8e pair.
+ */
+#define LTR507_PS_DATA_0		0x8B
+#define LTR507_PS_DATA_1		0x8C
+
 /* Basic Operating Modes */
 #define MODE_ALS_Range1	0x00	///for als gain x1
 #define MODE_ALS_Range2	0x04	///for als  gain x2
