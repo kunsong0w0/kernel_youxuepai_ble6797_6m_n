@@ -16,6 +16,9 @@
 struct alsps_context *alsps_context_obj/* = NULL*/;
 struct platform_device *pltfm_dev;
 int last_als_report_data = -1;
+static bool alsps_legacy_misc_dev_init;
+
+#define ALSPS_LEGACY_MISC_DEV_NAME	"m_alsps_misc"
 
 /* AAL default delay timer(nano seconds)*/
 #define AAL_DELAY	200000000
@@ -27,17 +30,22 @@ int als_data_report(int value, int status)
 	int err = 0;
 	struct alsps_context *cxt = NULL;
 	struct sensor_event event;
+	bool first_event;
 	memset(&event, 0, sizeof(struct sensor_event));
 
 	cxt  = alsps_context_obj;
+	first_event = (cxt->is_get_valid_als_data_after_enable == false);
 	/*ALSPS_LOG(" +als_data_report! %d, %d\n", value, status);*/
 	/* force trigger data update after sensor enable. */
-	if (cxt->is_get_valid_als_data_after_enable == false) {
+	if (first_event) {
 		event.flush_action = DATA_ACTION;
 		event.word[0] = value + 1;
 		err = sensor_input_event(cxt->als_mdev.minor, &event);
 		if (err < 0)
 			pr_err_ratelimited("event buffer full, so drop this data\n");
+		if (cxt->idev)
+			input_report_abs(cxt->idev, EVENT_TYPE_ALS_VALUE,
+					 value + 1);
 		cxt->is_get_valid_als_data_after_enable = true;
 	}
 	if (value != last_als_report_data) {
@@ -48,6 +56,11 @@ int als_data_report(int value, int status)
 		if (err < 0)
 			pr_err_ratelimited("event buffer full, so drop this data\n");
 		last_als_report_data = value;
+	}
+	if (cxt->idev) {
+		input_report_abs(cxt->idev, EVENT_TYPE_ALS_VALUE, value);
+		input_report_abs(cxt->idev, EVENT_TYPE_ALS_STATUS, status);
+		input_sync(cxt->idev);
 	}
 	return err;
 }
@@ -80,6 +93,13 @@ int ps_data_report(int value, int status)
 	err = sensor_input_event(alsps_context_obj->ps_mdev.minor, &event);
 	if (err < 0)
 		pr_err_ratelimited("event buffer full, so drop this data\n");
+	if (alsps_context_obj->idev) {
+		input_report_rel(alsps_context_obj->idev, EVENT_TYPE_PS_VALUE,
+				 value + 1);
+		input_report_rel(alsps_context_obj->idev, EVENT_TYPE_PS_STATUS,
+				 status);
+		input_sync(alsps_context_obj->idev);
+	}
 	return err;
 }
 int ps_flush_report(void)
@@ -390,7 +410,7 @@ static ssize_t als_store_active(struct device *dev, struct device_attribute *att
 err_out:
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	ALSPS_LOG(" als_store_active done\n");
-	return err;
+	return err ? err : count;
 }
 /*----------------------------------------------------------------------------*/
 static ssize_t als_show_active(struct device *dev,
@@ -403,6 +423,38 @@ static ssize_t als_show_active(struct device *dev,
 	div = cxt->als_data.vender_div;
 	ALSPS_LOG("als vender_div value: %d\n", div);
 	return snprintf(buf, PAGE_SIZE, "%d\n", div);
+}
+
+static ssize_t als_store_delay(struct device *dev,
+			      struct device_attribute *attr,
+			      const char *buf, size_t count)
+{
+	struct alsps_context *cxt = alsps_context_obj;
+	long long delay_ns;
+	int err;
+
+	err = kstrtoll(buf, 10, &delay_ns);
+	if (err)
+		return err;
+
+	mutex_lock(&cxt->alsps_op_mutex);
+	cxt->als_delay_ns = delay_ns;
+	cxt->als_latency_ns = 0;
+#if defined(CONFIG_NANOHUB) && defined(CONFIG_MTK_ALSPSHUB)
+	err = cxt->als_ctl.set_delay(delay_ns);
+#else
+	err = als_enable_and_batch();
+#endif
+	mutex_unlock(&cxt->alsps_op_mutex);
+
+	return err ? err : count;
+}
+
+static ssize_t als_show_delay(struct device *dev,
+			     struct device_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%lld\n",
+			alsps_context_obj->als_delay_ns);
 }
 
 static ssize_t als_store_batch(struct device *dev, struct device_attribute *attr,
@@ -431,7 +483,7 @@ static ssize_t als_store_batch(struct device *dev, struct device_attribute *attr
 #endif
 	mutex_unlock(&alsps_context_obj->alsps_op_mutex);
 	ALSPS_LOG(" als_store_batch done: %d\n", cxt->is_als_batch_enable);
-	return err;
+	return err ? err : count;
 }
 
 static ssize_t als_show_batch(struct device *dev,
@@ -473,7 +525,17 @@ static ssize_t als_show_flush(struct device *dev,
 static ssize_t als_show_devnum(struct device *dev,
 				 struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, "%d\n", 0);
+	unsigned int devnum;
+	const char *devname;
+
+	if (!alsps_context_obj->idev)
+		return -ENODEV;
+
+	devname = dev_name(&alsps_context_obj->idev->dev);
+	if (sscanf(devname + 5, "%u", &devnum) != 1)
+		return -EINVAL;
+
+	return snprintf(buf, PAGE_SIZE, "%u\n", devnum);
 }
 
 #if !defined(CONFIG_NANOHUB) || !defined(CONFIG_MTK_ALSPSHUB)
@@ -607,6 +669,38 @@ static ssize_t ps_show_active(struct device *dev,
 	return snprintf(buf, PAGE_SIZE, "%d\n", div);
 }
 
+static ssize_t ps_store_delay(struct device *dev,
+			     struct device_attribute *attr,
+			     const char *buf, size_t count)
+{
+	struct alsps_context *cxt = alsps_context_obj;
+	long long delay_ns;
+	int err;
+
+	err = kstrtoll(buf, 10, &delay_ns);
+	if (err)
+		return err;
+
+	mutex_lock(&cxt->alsps_op_mutex);
+	cxt->ps_delay_ns = delay_ns;
+	cxt->ps_latency_ns = 0;
+#if defined(CONFIG_NANOHUB) && defined(CONFIG_MTK_ALSPSHUB)
+	err = cxt->ps_ctl.set_delay(delay_ns);
+#else
+	err = ps_enable_and_batch();
+#endif
+	mutex_unlock(&cxt->alsps_op_mutex);
+
+	return err ? err : count;
+}
+
+static ssize_t ps_show_delay(struct device *dev,
+			    struct device_attribute *attr, char *buf)
+{
+	return snprintf(buf, PAGE_SIZE, "%lld\n",
+			alsps_context_obj->ps_delay_ns);
+}
+
 static ssize_t ps_store_batch(struct device *dev, struct device_attribute *attr,
 				  const char *buf, size_t count)
 {
@@ -672,7 +766,7 @@ static ssize_t ps_show_flush(struct device *dev,
 static ssize_t ps_show_devnum(struct device *dev,
 				 struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, "%d\n", 0);
+	return als_show_devnum(dev, attr, buf);
 }
 static int als_ps_remove(struct platform_device *pdev)
 {
@@ -794,16 +888,19 @@ int ps_report_interrupt_data(int value)
 /*----------------------------------------------------------------------------*/
 EXPORT_SYMBOL_GPL(ps_report_interrupt_data);
 DEVICE_ATTR(alsactive,		S_IWUSR | S_IRUGO, als_show_active, als_store_active);
+DEVICE_ATTR(alsdelay,		S_IWUSR | S_IRUGO, als_show_delay, als_store_delay);
 DEVICE_ATTR(alsbatch,		S_IWUSR | S_IRUGO, als_show_batch,  als_store_batch);
 DEVICE_ATTR(alsflush,		S_IWUSR | S_IRUGO, als_show_flush,  als_store_flush);
 DEVICE_ATTR(alsdevnum,		S_IWUSR | S_IRUGO, als_show_devnum,  NULL);
 DEVICE_ATTR(psactive,		S_IWUSR | S_IRUGO, ps_show_active, ps_store_active);
+DEVICE_ATTR(psdelay,		S_IWUSR | S_IRUGO, ps_show_delay, ps_store_delay);
 DEVICE_ATTR(psbatch,		S_IWUSR | S_IRUGO, ps_show_batch,  ps_store_batch);
 DEVICE_ATTR(psflush,		S_IWUSR | S_IRUGO, ps_show_flush,  ps_store_flush);
 DEVICE_ATTR(psdevnum,		S_IWUSR | S_IRUGO, ps_show_devnum,  NULL);
 
 static struct attribute *als_attributes[] = {
 	&dev_attr_alsactive.attr,
+	&dev_attr_alsdelay.attr,
 	&dev_attr_alsbatch.attr,
 	&dev_attr_alsflush.attr,
 	&dev_attr_alsdevnum.attr,
@@ -812,6 +909,7 @@ static struct attribute *als_attributes[] = {
 
 static struct attribute *ps_attributes[] = {
 	&dev_attr_psactive.attr,
+	&dev_attr_psdelay.attr,
 	&dev_attr_psbatch.attr,
 	&dev_attr_psflush.attr,
 	&dev_attr_psdevnum.attr,
@@ -825,6 +923,80 @@ static struct attribute_group als_attribute_group = {
 static struct attribute_group ps_attribute_group = {
 	.attrs = ps_attributes
 };
+
+static struct attribute *alsps_legacy_attributes[] = {
+	&dev_attr_alsactive.attr,
+	&dev_attr_alsdelay.attr,
+	&dev_attr_alsbatch.attr,
+	&dev_attr_alsflush.attr,
+	&dev_attr_alsdevnum.attr,
+	&dev_attr_psactive.attr,
+	&dev_attr_psdelay.attr,
+	&dev_attr_psbatch.attr,
+	&dev_attr_psflush.attr,
+	&dev_attr_psdevnum.attr,
+	NULL
+};
+
+static struct attribute_group alsps_legacy_attribute_group = {
+	.attrs = alsps_legacy_attributes
+};
+
+static int alsps_input_init(struct alsps_context *cxt)
+{
+	struct input_dev *dev;
+	int err;
+
+	dev = input_allocate_device();
+	if (!dev)
+		return -ENOMEM;
+
+	dev->name = ALSPS_INPUTDEV_NAME;
+	set_bit(EV_REL, dev->evbit);
+	set_bit(EV_SYN, dev->evbit);
+	input_set_capability(dev, EV_REL, EVENT_TYPE_PS_VALUE);
+	input_set_capability(dev, EV_REL, EVENT_TYPE_PS_STATUS);
+	input_set_abs_params(dev, EVENT_TYPE_ALS_VALUE,
+			     ALSPS_VALUE_MIN, ALSPS_VALUE_MAX, 0, 0);
+	input_set_abs_params(dev, EVENT_TYPE_ALS_STATUS,
+			     ALSPS_STATUS_MIN, ALSPS_STATUS_MAX, 0, 0);
+	input_set_drvdata(dev, cxt);
+
+	err = input_register_device(dev);
+	if (err) {
+		input_free_device(dev);
+		return err;
+	}
+
+	cxt->idev = dev;
+	return 0;
+}
+
+static int alsps_legacy_misc_init(struct alsps_context *cxt)
+{
+	int err;
+
+	if (alsps_legacy_misc_dev_init)
+		return 0;
+
+	cxt->legacy_mdev.minor = MISC_DYNAMIC_MINOR;
+	cxt->legacy_mdev.name = ALSPS_LEGACY_MISC_DEV_NAME;
+	err = misc_register(&cxt->legacy_mdev);
+	if (err)
+		return err;
+
+	err = sysfs_create_group(&cxt->legacy_mdev.this_device->kobj,
+				 &alsps_legacy_attribute_group);
+	if (err) {
+		misc_deregister(&cxt->legacy_mdev);
+		return err;
+	}
+
+	kobject_uevent(&cxt->legacy_mdev.this_device->kobj, KOBJ_ADD);
+	alsps_legacy_misc_dev_init = true;
+	return 0;
+}
+
 static int light_open(struct inode *inode, struct file *file)
 {
 	nonseekable_open(inode, file);
@@ -961,6 +1133,13 @@ int als_register_control_path(struct als_control_path *ctl)
 		return -1;
 	}
 
+	err = alsps_legacy_misc_init(alsps_context_obj);
+	if (err) {
+		ALSPS_PR_ERR("unable to register legacy alsps misc device: %d\n",
+			     err);
+		return -2;
+	}
+
 	/* add misc dev for sensor hal control cmd */
 	err = als_misc_init(alsps_context_obj);
 	if (err) {
@@ -999,6 +1178,13 @@ int ps_register_control_path(struct ps_control_path *ctl)
 			cxt->ps_ctl.flush == NULL) {
 		ALSPS_LOG("ps register control path fail\n");
 		return -1;
+	}
+
+	err = alsps_legacy_misc_init(alsps_context_obj);
+	if (err) {
+		ALSPS_PR_ERR("unable to register legacy alsps misc device: %d\n",
+			     err);
+		return -2;
 	}
 
 	err = ps_misc_init(alsps_context_obj);
@@ -1096,9 +1282,21 @@ static int alsps_probe(void)
 		ALSPS_PR_ERR("alsps real driver init fail\n");
 		goto real_driver_init_fail;
 	}
+	err = alsps_input_init(alsps_context_obj);
+	if (err) {
+		ALSPS_PR_ERR("unable to register legacy alsps input device\n");
+		goto input_device_init_fail;
+	}
 	ALSPS_LOG("----alsps_probe OK !!\n");
 	return 0;
 
+input_device_init_fail:
+	if (alsps_legacy_misc_dev_init) {
+		sysfs_remove_group(&alsps_context_obj->legacy_mdev.this_device->kobj,
+				   &alsps_legacy_attribute_group);
+		misc_deregister(&alsps_context_obj->legacy_mdev);
+		alsps_legacy_misc_dev_init = false;
+	}
 real_driver_init_fail:
 	kfree(alsps_context_obj);
 	alsps_context_obj = NULL;
@@ -1116,6 +1314,14 @@ static int alsps_remove(void)
 				&als_attribute_group);
 	sysfs_remove_group(&alsps_context_obj->ps_mdev.this_device->kobj,
 				&ps_attribute_group);
+	if (alsps_context_obj->idev)
+		input_unregister_device(alsps_context_obj->idev);
+	if (alsps_legacy_misc_dev_init) {
+		sysfs_remove_group(&alsps_context_obj->legacy_mdev.this_device->kobj,
+				   &alsps_legacy_attribute_group);
+		misc_deregister(&alsps_context_obj->legacy_mdev);
+		alsps_legacy_misc_dev_init = false;
+	}
 
 	err = sensor_attr_deregister(&alsps_context_obj->als_mdev);
 	err = sensor_attr_deregister(&alsps_context_obj->ps_mdev);
@@ -1149,4 +1355,3 @@ late_initcall(alsps_init);
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("ALSPS device driver");
 MODULE_AUTHOR("Mediatek");
-

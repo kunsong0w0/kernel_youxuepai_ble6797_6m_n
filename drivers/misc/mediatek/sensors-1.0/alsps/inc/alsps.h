@@ -127,6 +127,7 @@ struct alsps_drv_obj {
 
 struct alsps_context {
 	struct input_dev		*idev;
+	struct miscdevice	legacy_mdev;
 	struct sensor_attr_t	als_mdev;
 	struct sensor_attr_t	ps_mdev;
 	struct work_struct	report_ps;
