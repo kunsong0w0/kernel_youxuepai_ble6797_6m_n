@@ -51,6 +51,19 @@
 
 #define ACC_INVALID_VALUE -1
 
+#define EVENT_TYPE_ACCEL_X			ABS_X
+#define EVENT_TYPE_ACCEL_Y			ABS_Y
+#define EVENT_TYPE_ACCEL_Z			ABS_Z
+#define EVENT_TYPE_ACCEL_UPDATE			REL_X
+#define EVENT_TYPE_ACCEL_TIMESTAMP_HI		REL_HWHEEL
+#define EVENT_TYPE_ACCEL_TIMESTAMP_LO		REL_DIAL
+#define EVENT_TYPE_ACCEL_STATUS			ABS_WHEEL
+
+#define ACC_VALUE_MAX (32767)
+#define ACC_VALUE_MIN (-32768)
+#define ACC_STATUS_MIN (0)
+#define ACC_STATUS_MAX (64)
+
 #define ACC_AXIS_X 0
 #define ACC_AXIS_Y 1
 #define ACC_AXIS_Z 2
@@ -101,6 +114,7 @@ struct acc_drv_obj {
 
 struct acc_context {
 	struct input_dev   *idev;
+	struct miscdevice legacy_mdev;
 	struct sensor_attr_t   mdev;
 	struct work_struct  report;
 	struct mutex acc_op_mutex;

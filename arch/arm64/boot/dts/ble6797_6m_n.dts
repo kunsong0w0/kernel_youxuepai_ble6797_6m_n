@@ -1960,6 +1960,7 @@ status = "okay";
 /* start sensor */
 &i2c1 {
 	/delete-node/ alsps@51;
+	/delete-node/ gsensor@68;
 
 	umix6_alsps: alsps@3b {
 		compatible = "mediatek,alsps";
@@ -1998,16 +1999,26 @@ status = "okay";
 		is_batch_supported_als = <0>;
 		status = "okay";
 	};
-};
 
-&gsensor_mtk {
-	i2c_num = <1>;
-	i2c_addr = <0x68 0 0 0>;
-	direction = <5>;
-	power_id = <0xffff>;
-	power_vol = <0>;
-	firlen = <0>;
-	is_batch_supported = <0>;
+	umix6_gsensor: gsensor2@18 {
+		compatible = "mediatek,gsensor2";
+		reg = <0x18>;
+		i2c_num = <1>;
+		i2c_addr = <0x18 0>;
+		direction = <6>;
+		power_id = <0xffff>;
+		power_vol = <0>;
+		firlen = <0>;
+		is_batch_supported = <0>;
+		/*
+		 * Factory Noah EEPROM record #2 contains 3, -1, 3.
+		 * The factory read path applies X/Y in the raw domain and leaves
+		 * Z unchanged. TODO: replace this fallback after migrating the
+		 * Noah EEPROM reader.
+		 */
+		noah,calibration = <3 0xffffffff 3>;
+		status = "okay";
+	};
 };
 
 &msensor_mtk {
@@ -2016,16 +2027,6 @@ status = "okay";
 	direction = <3>;
 	power_id = <0xffff>;
 	power_vol = <0>;
-	is_batch_supported = <0>;
-};
-
-&gyro_mtk {
-	i2c_num = <1>;
-	i2c_addr = <0x69 0 0 0>;
-	direction = <5>;
-	power_id = <0xffff>;
-	power_vol = <0>;
-	firlen = <0>;
 	is_batch_supported = <0>;
 };
 
