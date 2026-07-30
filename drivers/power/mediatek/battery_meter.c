@@ -1072,7 +1072,11 @@ int BattVoltToTemp(int dwVolt)
 	/* TRes = (TRes_temp * (long long)RBAT_PULL_DOWN_R)/((long long)RBAT_PULL_DOWN_R - TRes_temp); */
 
 	TRes_temp = (batt_meter_cust_data.rbat_pull_up_r * (long long) dwVolt);
+#ifdef RBAT_PULL_UP_VOLT_BY_BIF
+	do_div(TRes_temp, (pmic_get_vbif28_volt() - dwVolt));
+#else
 	do_div(TRes_temp, (batt_meter_cust_data.rbat_pull_up_volt - dwVolt));
+#endif
 
 #ifdef RBAT_PULL_DOWN_R
 	TRes = (TRes_temp * RBAT_PULL_DOWN_R);
