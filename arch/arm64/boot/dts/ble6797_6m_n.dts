@@ -52,6 +52,40 @@
 		gpio_lcd_v18_en = <&pio 86 0>;
 	};
 
+	hall@0 {
+		compatible = "mediatek,hall-gpio-int";
+		gpio-irq = <64>;
+		debounce = <64 1000>;
+		pinctrl-names = "irq_init";
+		pinctrl-0 = <&hall_int>;
+		status = "okay";
+	};
+
+	irq_hall1 {
+		compatible = "mediatek,irq_hall-eint";
+		interrupt-parent = <&eintc>;
+		interrupts = <64 IRQ_TYPE_LEVEL_LOW>;
+		debounce = <64 128000>;
+		status = "okay";
+	};
+
+	ai@0 {
+		compatible = "mediatek,ai-gpio-int";
+		gpio-irq = <65>;
+		debounce = <65 1000>;
+		pinctrl-names = "irq_ai_init";
+		pinctrl-0 = <&ai_int>;
+		status = "okay";
+	};
+
+	irq_ai1 {
+		compatible = "mediatek,irq_ai-eint";
+		interrupt-parent = <&eintc>;
+		interrupts = <65 IRQ_TYPE_LEVEL_LOW>;
+		debounce = <65 128000>;
+		status = "okay";
+	};
+
 	smartpa {
 		compatible = "mediatek,smartpa-tfa9890";
 		pinctrl-names = "smartpa_rst_pullhigh",
@@ -183,6 +217,20 @@
 };
 
 &pio {
+	hall_int: hall_int {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO64__FUNC_EINT3>;
+			bias-disable;
+		};
+	};
+
+	ai_int: ai_int {
+		pins_cmd_dat {
+			pins = <PINMUX_GPIO65__FUNC_EINT4>;
+			bias-disable;
+		};
+	};
+
 	p097_lcm_pins_default: p097_lcm_pins_default {
 		pins_lcd_pwr_en {
 			pins = <PINMUX_GPIO86__FUNC_GPIO86>;
@@ -740,10 +788,9 @@ status = "okay";
 		pinctl_ddr50 = <&mmc1_pins_ddr50>;
 		register_setting = <&mmc1_register_setting_default>;
 		host_function = /bits/ 8 <MSDC_SD>;
-/*		cd_level = /bits/ 8 <MSDC_CD_LOW>;
-		cd-gpios = <&pio 67 0>; */
 		cd_level = /bits/ 8 <MSDC_CD_HIGH>;
-		cd-gpios = <&pio 64 0>;
+		/* Factory ble6797_6m_n uses GPIO67 for SD-card detect. */
+		cd-gpios = <&pio 67 0>;
 		status = "okay";
 };
 
@@ -752,8 +799,7 @@ status = "okay";
 	};
 	mmc1_pins_insert_cfg: mmc1_ins_cfg {
 		pins_insert {
-/*			pins = <PINMUX_GPIO67__FUNC_EINT6>; */
-			pins = <PINMUX_GPIO64__FUNC_EINT3>;
+			pins = <PINMUX_GPIO67__FUNC_EINT6>;
 			input-schmitt-enable =<1>;
 			slew-rate = <0>;
 			bias-pull-up =<00>;
@@ -1918,6 +1964,18 @@ status = "okay";
 /*SPEAKER PA GPIO End*/
 
 #include <ble6797_6m_n/cust.dtsi>
+
+/*
+ * cust.dtsi is generated from the inherited SHIFT board data and assigns
+ * SD-card detect to GPIO64.  Factory ble6797_6m_n uses GPIO67, leaving
+ * GPIO64 available for the cover Hall sensor.
+ */
+&msdc1_ins {
+	interrupt-parent = <&eintc>;
+	interrupts = <67 IRQ_TYPE_LEVEL_LOW>;
+	debounce = <67 1000>;
+	status = "okay";
+};
 
 &i2c0 {
 	/* Factory Umix6 DTB runs the BQ24296 bus at 100 kHz. */
