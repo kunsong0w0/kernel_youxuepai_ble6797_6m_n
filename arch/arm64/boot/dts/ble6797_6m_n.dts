@@ -1492,15 +1492,14 @@ status = "okay";
 	flashlight_pins_hwen_high: hwen_high {
 
 	    pins_cmd_dat {
-			pins = <PINMUX_GPIO59__FUNC_GPIO59>;
+			pins = <PINMUX_GPIO192__FUNC_GPIO192>;
 			slew-rate = <1>;
 			output-high;
 		};
 	};
-
 	flashlight_pins_hwen_low: hwen_low {
 	    pins_cmd_dat {
-			pins = <PINMUX_GPIO59__FUNC_GPIO59>;
+			pins = <PINMUX_GPIO192__FUNC_GPIO192>;
 			slew-rate = <1>;
 			output-low;
 		};
@@ -1523,7 +1522,7 @@ status = "okay";
 	};
 	flashlight_pins_flash_high: flash_high {
 	    pins_cmd_dat {
-			pins = <PINMUX_GPIO255__FUNC_GPIO255>;
+			pins = <PINMUX_GPIO215__FUNC_GPIO215>;
 			slew-rate = <1>;
 			output-high;
 		};
@@ -1532,7 +1531,7 @@ status = "okay";
 
 	flashlight_pins_flash_low: flash_low {
 	    pins_cmd_dat {
-			pins = <PINMUX_GPIO255__FUNC_GPIO255>;
+			pins = <PINMUX_GPIO215__FUNC_GPIO215>;
 			slew-rate = <1>;
 			output-low;
 		};
