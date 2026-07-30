@@ -16,6 +16,16 @@ config MTK_PLATFORM
 config ARCH_MTK_PROJECT
 	string "MTK project name"
 
+config BLE6797_HALL_SENSORS
+	bool "Umix6 cover and AI accessory Hall sensors"
+	depends on OF && INPUT && SWITCH
+	default n
+	help
+	  Support the two GPIO Hall sensors fitted to the Umix6
+	  (ble6797_6m_n).  The LN4913-compatible channel controls the
+	  magnetic cover and the LN4912-compatible channel reports the
+	  detachable AI learning accessory.
+
 config MTK_LEGACY
 	bool "MTK LEGACY driver API support"
 	help
