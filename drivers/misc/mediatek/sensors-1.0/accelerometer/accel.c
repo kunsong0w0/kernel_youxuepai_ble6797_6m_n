@@ -18,8 +18,10 @@
 
 struct acc_context *acc_context_obj/* = NULL*/;
 
+#define ACC_EVENT_DEV_NAME "m_acc_event"
 
 static struct acc_init_info *gsensor_init_list[MAX_CHOOSE_G_NUM] = { 0 };
+static bool acc_legacy_misc_dev_init;
 
 static int64_t getCurNS(void)
 {
@@ -258,9 +260,11 @@ static int acc_enable_and_batch(void)
 		/* start polling, if needed */
 		if (cxt->is_active_data == true
 			&& cxt->acc_ctl.is_report_input_direct == false) {
-			int mdelay = cxt->delay_ns;
+			u64 delay_ms = cxt->delay_ns;
+			int mdelay;
 
-			do_div(mdelay, 1000000);
+			do_div(delay_ms, 1000000);
+			mdelay = delay_ms ? (int)delay_ms : 1;
 			atomic_set(&cxt->delay, mdelay);
 			/* the first sensor start polling timer */
 			if (cxt->is_polling_run == false) {
@@ -302,7 +306,7 @@ static ssize_t acc_store_enable_nodata(struct device *dev, struct device_attribu
 	err = acc_enable_and_batch();
 err_out:
 	mutex_unlock(&acc_context_obj->acc_op_mutex);
-	return err;
+	return err ? err : count;
 #else
 	return count;
 #endif
@@ -357,7 +361,7 @@ static ssize_t acc_store_active(struct device *dev, struct device_attribute *att
 
 err_out:
 	mutex_unlock(&acc_context_obj->acc_op_mutex);
-	return err;
+	return err ? err : count;
 }
 
 /*----------------------------------------------------------------------------*/
@@ -371,11 +375,60 @@ static ssize_t acc_show_active(struct device *dev, struct device_attribute *attr
 	return snprintf(buf, PAGE_SIZE, "%d\n", div);
 }
 
+static ssize_t acc_store_delay(struct device *dev, struct device_attribute *attr,
+			       const char *buf, size_t count)
+{
+	struct acc_context *cxt = acc_context_obj;
+	int64_t delay;
+	int err;
+
+	err = kstrtoll(buf, 10, &delay);
+	if (err || delay < 0) {
+		ACC_PR_ERR("invalid delay: %s\n", buf);
+		return err ? err : -EINVAL;
+	}
+
+	mutex_lock(&cxt->acc_op_mutex);
+	cxt->delay_ns = delay;
+	cxt->latency_ns = 0;
+#ifdef CONFIG_NANOHUB
+	if (cxt->acc_ctl.set_delay)
+		err = cxt->acc_ctl.set_delay(delay);
+	else
+		err = -EINVAL;
+#else
+	err = acc_enable_and_batch();
+#endif
+	mutex_unlock(&cxt->acc_op_mutex);
+
+	return err ? err : count;
+}
+
+static ssize_t acc_show_delay(struct device *dev,
+			      struct device_attribute *attr, char *buf)
+{
+	struct acc_context *cxt = acc_context_obj;
+
+	return snprintf(buf, PAGE_SIZE, "%lld\n", cxt->delay_ns);
+}
+
 /* need work around again */
 static ssize_t acc_show_sensordevnum(struct device *dev,
 				 struct device_attribute *attr, char *buf)
 {
-	return snprintf(buf, PAGE_SIZE, "%d\n", 0);
+	unsigned int devnum;
+	const char *devname;
+	int ret;
+
+	if (!acc_context_obj->idev)
+		return -ENODEV;
+
+	devname = dev_name(&acc_context_obj->idev->dev);
+	ret = sscanf(devname, "input%u", &devnum);
+	if (ret != 1)
+		return -EINVAL;
+
+	return snprintf(buf, PAGE_SIZE, "%u\n", devnum);
 }
 
 static ssize_t acc_store_batch(struct device *dev, struct device_attribute *attr,
@@ -406,7 +459,7 @@ static ssize_t acc_store_batch(struct device *dev, struct device_attribute *attr
 #endif
 
 	mutex_unlock(&acc_context_obj->acc_op_mutex);
-	return err;
+	return err ? err : count;
 }
 static ssize_t acc_show_batch(struct device *dev,
 				 struct device_attribute *attr, char *buf)
@@ -434,7 +487,7 @@ static ssize_t acc_store_flush(struct device *dev, struct device_attribute *attr
 	if (err < 0)
 		ACC_PR_ERR("acc enable flush err %d\n", err);
 	mutex_unlock(&acc_context_obj->acc_op_mutex);
-	return err;
+	return err ? err : count;
 }
 
 static ssize_t acc_show_flush(struct device *dev,
@@ -596,7 +649,7 @@ static int acc_misc_init(struct acc_context *cxt)
 	int err = 0;
 
 	cxt->mdev.minor = ID_ACCELEROMETER;
-	cxt->mdev.name = ACC_MISC_DEV_NAME;
+	cxt->mdev.name = ACC_EVENT_DEV_NAME;
 	cxt->mdev.fops = &accel_fops;
 	err = sensor_attr_register(&cxt->mdev);
 	ACC_PR_ERR("accel_fops address: %p!!\n", &accel_fops);
@@ -606,8 +659,63 @@ static int acc_misc_init(struct acc_context *cxt)
 	return err;
 }
 
+static int acc_input_init(struct acc_context *cxt)
+{
+	struct input_dev *dev;
+	int err;
+
+	dev = input_allocate_device();
+	if (!dev)
+		return -ENOMEM;
+
+	dev->name = ACC_INPUTDEV_NAME;
+	input_set_capability(dev, EV_ABS, EVENT_TYPE_ACCEL_X);
+	input_set_capability(dev, EV_ABS, EVENT_TYPE_ACCEL_Y);
+	input_set_capability(dev, EV_ABS, EVENT_TYPE_ACCEL_Z);
+	input_set_capability(dev, EV_ABS, EVENT_TYPE_ACCEL_STATUS);
+	input_set_capability(dev, EV_REL, EVENT_TYPE_ACCEL_UPDATE);
+	input_set_capability(dev, EV_REL, EVENT_TYPE_ACCEL_TIMESTAMP_HI);
+	input_set_capability(dev, EV_REL, EVENT_TYPE_ACCEL_TIMESTAMP_LO);
+	input_set_abs_params(dev, EVENT_TYPE_ACCEL_X,
+			     ACC_VALUE_MIN, ACC_VALUE_MAX, 0, 0);
+	input_set_abs_params(dev, EVENT_TYPE_ACCEL_Y,
+			     ACC_VALUE_MIN, ACC_VALUE_MAX, 0, 0);
+	input_set_abs_params(dev, EVENT_TYPE_ACCEL_Z,
+			     ACC_VALUE_MIN, ACC_VALUE_MAX, 0, 0);
+	input_set_abs_params(dev, EVENT_TYPE_ACCEL_STATUS,
+			     ACC_STATUS_MIN, ACC_STATUS_MAX, 0, 0);
+	input_set_drvdata(dev, cxt);
+
+	err = input_register_device(dev);
+	if (err) {
+		input_free_device(dev);
+		return err;
+	}
+
+	cxt->idev = dev;
+	return 0;
+}
+
+static int acc_legacy_misc_init(struct acc_context *cxt)
+{
+	int err;
+
+	if (acc_legacy_misc_dev_init)
+		return 0;
+
+	cxt->legacy_mdev.minor = MISC_DYNAMIC_MINOR;
+	cxt->legacy_mdev.name = ACC_MISC_DEV_NAME;
+	err = misc_register(&cxt->legacy_mdev);
+	if (err)
+		return err;
+
+	acc_legacy_misc_dev_init = true;
+	return 0;
+}
+
 DEVICE_ATTR(accenablenodata, S_IWUSR | S_IRUGO, acc_show_enable_nodata, acc_store_enable_nodata);
 DEVICE_ATTR(accactive, S_IWUSR | S_IRUGO, acc_show_active, acc_store_active);
+DEVICE_ATTR(accdelay,		S_IWUSR | S_IRUGO, acc_show_delay, acc_store_delay);
 DEVICE_ATTR(accbatch,		S_IWUSR | S_IRUGO, acc_show_batch,  acc_store_batch);
 DEVICE_ATTR(accflush,		S_IWUSR | S_IRUGO, acc_show_flush,  acc_store_flush);
 DEVICE_ATTR(acccali,		S_IWUSR | S_IRUGO, acc_show_cali,  acc_store_cali);
@@ -616,6 +724,7 @@ DEVICE_ATTR(accdevnum,		S_IWUSR | S_IRUGO, acc_show_sensordevnum,  NULL);
 static struct attribute *acc_attributes[] = {
 	&dev_attr_accenablenodata.attr,
 	&dev_attr_accactive.attr,
+	&dev_attr_accdelay.attr,
 	&dev_attr_accbatch.attr,
 	&dev_attr_accflush.attr,
 	&dev_attr_acccali.attr,
@@ -649,7 +758,9 @@ int acc_register_control_path(struct acc_control_path *ctl)
 	int err = 0;
 
 	cxt = acc_context_obj;
+	cxt->acc_ctl.open_report_data = ctl->open_report_data;
 	cxt->acc_ctl.enable_nodata = ctl->enable_nodata;
+	cxt->acc_ctl.set_delay = ctl->set_delay;
 	cxt->acc_ctl.batch = ctl->batch;
 	cxt->acc_ctl.flush = ctl->flush;
 	cxt->acc_ctl.set_cali = ctl->set_cali;
@@ -661,6 +772,23 @@ int acc_register_control_path(struct acc_control_path *ctl)
 		ACC_LOG("acc register control path fail\n");
 		return -1;
 	}
+	err = acc_legacy_misc_init(acc_context_obj);
+	if (err) {
+		ACC_PR_ERR("unable to register legacy acc misc device: %d\n",
+			   err);
+		return -2;
+	}
+	err = sysfs_create_group(&acc_context_obj->legacy_mdev.this_device->kobj,
+				 &acc_attribute_group);
+	if (err < 0) {
+		ACC_PR_ERR("unable to create legacy acc attribute files\n");
+		misc_deregister(&acc_context_obj->legacy_mdev);
+		acc_legacy_misc_dev_init = false;
+		return -3;
+	}
+	kobject_uevent(&acc_context_obj->legacy_mdev.this_device->kobj,
+		       KOBJ_ADD);
+
 	/* add misc dev for sensor hal control cmd */
 	err = acc_misc_init(acc_context_obj);
 	if (err) {
@@ -680,6 +808,7 @@ int acc_register_control_path(struct acc_control_path *ctl)
 int acc_data_report(struct acc_data *data)
 {
 	struct sensor_event event;
+	struct acc_context *cxt = acc_context_obj;
 	int err = 0;
 	memset(&event, 0, sizeof(struct sensor_event));
 
@@ -696,6 +825,19 @@ int acc_data_report(struct acc_data *data)
 	err = sensor_input_event(acc_context_obj->mdev.minor, &event);
 	if (err < 0)
 		pr_err_ratelimited("acc_data_report failed due to event buffer full\n");
+	if (cxt->idev) {
+		input_report_abs(cxt->idev, EVENT_TYPE_ACCEL_X, data->x);
+		input_report_abs(cxt->idev, EVENT_TYPE_ACCEL_Y, data->y);
+		input_report_abs(cxt->idev, EVENT_TYPE_ACCEL_Z, data->z);
+		input_report_abs(cxt->idev, EVENT_TYPE_ACCEL_STATUS,
+				 data->status);
+		input_report_rel(cxt->idev, EVENT_TYPE_ACCEL_UPDATE, 1);
+		input_report_rel(cxt->idev, EVENT_TYPE_ACCEL_TIMESTAMP_HI,
+				 data->timestamp >> 32);
+		input_report_rel(cxt->idev, EVENT_TYPE_ACCEL_TIMESTAMP_LO,
+				 data->timestamp & 0xffffffffLL);
+		input_sync(cxt->idev);
+	}
 	return err;
 }
 
@@ -766,11 +908,23 @@ static int acc_probe(void)
 		ACC_PR_ERR("acc real driver init fail\n");
 		goto real_driver_init_fail;
 	}
+	err = acc_input_init(acc_context_obj);
+	if (err) {
+		ACC_PR_ERR("unable to register legacy acc input device\n");
+		goto input_device_init_fail;
+	}
 
 	ACC_LOG("----accel_probe OK !!\n");
 	return 0;
 
-
+ input_device_init_fail:
+	if (acc_legacy_misc_dev_init) {
+		sysfs_remove_group(
+			&acc_context_obj->legacy_mdev.this_device->kobj,
+			&acc_attribute_group);
+		misc_deregister(&acc_context_obj->legacy_mdev);
+		acc_legacy_misc_dev_init = false;
+	}
  real_driver_init_fail:
 	kfree(acc_context_obj);
 
@@ -788,6 +942,15 @@ static int acc_remove(void)
 	int err = 0;
 
 	sysfs_remove_group(&acc_context_obj->mdev.this_device->kobj, &acc_attribute_group);
+	if (acc_context_obj->idev)
+		input_unregister_device(acc_context_obj->idev);
+	if (acc_legacy_misc_dev_init) {
+		sysfs_remove_group(
+			&acc_context_obj->legacy_mdev.this_device->kobj,
+			&acc_attribute_group);
+		misc_deregister(&acc_context_obj->legacy_mdev);
+		acc_legacy_misc_dev_init = false;
+	}
 
 	err = sensor_attr_deregister(&acc_context_obj->mdev);
 	if (err)
