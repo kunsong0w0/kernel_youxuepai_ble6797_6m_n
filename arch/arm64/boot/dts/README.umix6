@@ -37,4 +37,7 @@ tree must retain:
 * the Elan controller at I2C4 address 0x10;
 * touch reset GPIO68, interrupt GPIO85, and XPEN states for GPIO135;
 * the DA9214 VPROC buck at I2C6 address 0x68;
-* disabled Umix6 NFC and fingerprint platform nodes.
+* BMA250E at I2C1 address 0x18 and LTR559 at I2C1 address 0x3b;
+* the GPIO64/GPIO65 Hall inputs and GPIO67 SD-card detection;
+* no physical nodes for the absent fingerprint, NFC, compass, gyroscope,
+  barometer, humidity, USB-C, Synaptics or fallback touch devices.

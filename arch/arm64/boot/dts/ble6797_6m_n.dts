@@ -578,16 +578,6 @@ status = "okay";
 		reg = <0x10>;
 		status = "okay";
 	};
-
-	/*
-	 * The stock DT also exposes 0x5d, but the live unit leaves it unbound.
-	 * Keep it as reconstructed hardware evidence; only elan_ktf is enabled.
-	 */
-	cap_touch@5d {
-		compatible = "mediatek,cap_touch";
-		reg = <0x5d>;
-		status = "okay";
-	};
 };
 
 &touch {
@@ -1939,38 +1929,6 @@ status = "okay";
 };
 /* lcm power gpio end */
 
-/*SPEAKER PA GPIO Start*/
-&pio {
-	speaker_pa_default: default {
-
-	};
-
-	speaker_pa_en_high: speaker_pa_en_high {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO247__FUNC_GPIO247>;
-			slew-rate = <1>;
-			output-high;
-		};
-	};
-
-	speaker_pa_en_low: speaker_pa_en_low {
-		pins_cmd_dat {
-			pins = <PINMUX_GPIO247__FUNC_GPIO247>;
-			slew-rate = <1>;
-			output-low;
-		};
-	};
-};
-
-&speaker_pa{
-	pinctrl-names = "default", "speaker_pa_en_high", "speaker_pa_en_low";
-	pinctrl-0 = <&speaker_pa_default>;
-	pinctrl-1 = <&speaker_pa_en_high>;
-	pinctrl-2 = <&speaker_pa_en_low>;
-        status = "okay";
-};
-/*SPEAKER PA GPIO End*/
-
 #include <ble6797_6m_n/cust.dtsi>
 
 /*
@@ -2002,18 +1960,6 @@ status = "okay";
 };
 
 /*
- * cust.dtsi describes the wider ble6797_6m_n platform and enables these nodes.
- * Override it last because Umix6 has neither device.
- */
-&goodix_fp {
-	status = "disabled";
-};
-
-&nfc {
-	status = "disabled";
-};
-
-/*
  * The inherited DCT data uses touch IRQ GPIO90.  The Umix6 factory
  * runtime DT and kernel both use GPIO85 / falling edge.
  */
@@ -2025,9 +1971,6 @@ status = "okay";
 
 /* start sensor */
 &i2c1 {
-	/delete-node/ alsps@51;
-	/delete-node/ gsensor@68;
-
 	umix6_alsps: alsps@3b {
 		compatible = "mediatek,alsps";
 		reg = <0x3b>;
@@ -2085,24 +2028,5 @@ status = "okay";
 		noah,calibration = <3 0xffffffff 3>;
 		status = "okay";
 	};
-};
-
-&msensor_mtk {
-	i2c_num = <1>;
-	i2c_addr = <0x0c 0 0 0>;
-	direction = <3>;
-	power_id = <0xffff>;
-	power_vol = <0>;
-	is_batch_supported = <0>;
-};
-
-&barometer_mtk {
-	i2c_num					= <1>;
-	i2c_addr				= <0x5C 0 0 0>;
-	direction				= <0>;
-	power_id				= <0xffff>;
-	power_vol				= <0>;
-	firlen					= <0>;
-	is_batch_supported		= <0>;
 };
 /*End of this file, DO NOT ADD ANYTHING HERE*/

@@ -83,13 +83,6 @@
                 <sensitive_level>Edge</sensitive_level>
                 <debounce_en>Disable</debounce_en>
             </eint8>
-            <eint9>
-                <varName>GOODIX_FP</varName>
-                <debounce_time>0</debounce_time>
-                <polarity>High</polarity>
-                <sensitive_level>Edge</sensitive_level>
-                <debounce_en>Disable</debounce_en>
-            </eint9>
             <eint10>
                 <varName>EINT_FUSB300_DET_IN</varName>
                 <debounce_time>0</debounce_time>
@@ -118,13 +111,6 @@
                 <sensitive_level>Level</sensitive_level>
                 <debounce_en>Enable</debounce_en>
             </eint15>
-            <eint92>
-                <varName>NFC</varName>
-                <debounce_time>0</debounce_time>
-                <polarity>High</polarity>
-                <sensitive_level>Level</sensitive_level>
-                <debounce_en>Disable</debounce_en>
-            </eint92>
             <eint104>
                 <varName>DSI_TE</varName>
                 <debounce_time>0</debounce_time>
@@ -743,7 +729,6 @@
                 <in>true</in>
                 <out>true</out>
                 <out_high>false</out_high>
-                <varName0>GPIO_FINGERPRINT_RST_PIN</varName0>
                 <smt>false</smt>
                 <ies>false</ies>
             </gpio45>
@@ -1464,7 +1449,6 @@
                 <in>true</in>
                 <out>false</out>
                 <out_high>false</out_high>
-                <varName0>GPIO_NFC_OSC_EN_PIN</varName0>
                 <smt>false</smt>
                 <ies>true</ies>
             </gpio100>
@@ -1961,7 +1945,6 @@
                 <in>true</in>
                 <out>true</out>
                 <out_high>true</out_high>
-                <varName0>GPIO_NFC_VENB_PIN</varName0>
                 <smt>false</smt>
                 <ies>true</ies>
             </gpio136>
@@ -1975,7 +1958,6 @@
                 <in>true</in>
                 <out>false</out>
                 <out_high>false</out_high>
-                <varName0>GPIO_IRQ_NFC_PIN</varName0>
                 <smt>true</smt>
                 <ies>true</ies>
             </gpio137>
@@ -2017,7 +1999,6 @@
                 <in>false</in>
                 <out>true</out>
                 <out_high>false</out_high>
-                <varName0>GPIO_NFC_EINT_PIN</varName0>
                 <smt>false</smt>
                 <ies>true</ies>
             </gpio140>
@@ -3696,11 +3677,6 @@
                 <channel>I2C_CHANNEL_0</channel>
                 <address>0x6B</address>
             </device0>
-            <device1>
-                <varName>I2C_LCD_BIAS</varName>
-                <channel>I2C_CHANNEL_0</channel>
-                <address>0x3E</address>
-            </device1>
             <device2>
                 <varName>BUCK_BOOST</varName>
                 <channel>I2C_CHANNEL_0</channel>
@@ -3711,46 +3687,6 @@
                 <channel>I2C_CHANNEL_0</channel>
                 <address>0x63</address>
             </device3>
-            <device4>
-                <varName>SPEAKER_AMP</varName>
-                <channel>I2C_CHANNEL_0</channel>
-                <address>0x31</address>
-            </device4>
-            <device5>
-                <varName>USB_TYPE_C</varName>
-                <channel>I2C_CHANNEL_0</channel>
-                <address>0x22</address>
-            </device5>
-            <device6>
-                <varName>MSENSOR</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x0C</address>
-            </device6>
-            <device7>
-                <varName>GYRO</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x69</address>
-            </device7>
-            <device8>
-                <varName>GSENSOR</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x68</address>
-            </device8>
-            <device9>
-                <varName>BAROMETER</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x5C</address>
-            </device9>
-            <device10>
-                <varName>ALSPS</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x51</address>
-            </device10>
-            <device11>
-                <varName>HUMIDITY</varName>
-                <channel>I2C_CHANNEL_1</channel>
-                <address>0x5F</address>
-            </device11>
             <device12>
                 <varName>CAMERA_MAIN</varName>
                 <channel>I2C_CHANNEL_2</channel>
@@ -3771,16 +3707,6 @@
                 <channel>I2C_CHANNEL_3</channel>
                 <address>0x0C</address>
             </device15>
-            <device16>
-                <varName>CAP_TOUCH</varName>
-                <channel>I2C_CHANNEL_4</channel>
-                <address>0x5D</address>
-            </device16>
-            <device17>
-                <varName>NFC</varName>
-                <channel>I2C_CHANNEL_5</channel>
-                <address>0x28</address>
-            </device17>
             <device18>
                 <varName>VPROC_BUCK</varName>
                 <channel>I2C_CHANNEL_6</channel>
@@ -3806,11 +3732,6 @@
                 <channel>I2C_CHANNEL_3</channel>
                 <address>0x2E</address>
             </device22>
-            <device24>
-                <varName>CAP_TOUCH_DSX</varName>
-                <channel>I2C_CHANNEL_4</channel>
-                <address>0x20</address>
-            </device24>
         </module>
         <module name="md1_eint">
             <count>4</count>
