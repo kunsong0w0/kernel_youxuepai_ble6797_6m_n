@@ -1481,6 +1481,15 @@ status = "okay";
 	pinctrl-14 = <&gpio_fusb340_sel_high>;
 	status = "okay";
 };
+
+/* Umix6 uses the legacy IDDIG path for OTG host-role detection. */
+&otg_iddig {
+	interrupt-parent = <&eintc>;
+	interrupts = <181 IRQ_TYPE_LEVEL_LOW>;
+	debounce = <181 0>;
+	status = "okay";
+};
+
 /* USB TYPEC GPIO end */
 
 /* FLASHLIGHT GPIO standardization */
