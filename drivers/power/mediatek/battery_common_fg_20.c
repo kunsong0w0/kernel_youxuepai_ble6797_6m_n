@@ -1728,11 +1728,7 @@ static void battery_update(struct battery_data *bat_data)
 	struct power_supply *bat_psy = &bat_data->psy;
 	static unsigned int shutdown_cnt = 0xBADDCAFE;
 	static unsigned int shutdown_cnt_chr = 0xBADDCAFE;
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-	static unsigned int update_cnt = 0;
-#else
 	static unsigned int update_cnt = 6;
-#endif
 	static unsigned int pre_uisoc2;
 	static unsigned int pre_chr_state;
 
@@ -2171,11 +2167,7 @@ void mt_battery_GetBatteryData(void)
 		charger_vol = battery_meter_get_charger_voltage();
 	} else {
 		ICharging = 0;
-	#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		charger_vol = battery_meter_get_charger_voltage();
-	#else
 		charger_vol = 0;
-	#endif
 	}
 	temperature = battery_meter_get_battery_temperature();
 	temperatureV = battery_meter_get_tempV();
@@ -2620,10 +2612,6 @@ void mt_battery_update_status(void)
 }
 
 //zfradd0118s
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-//ljj add for detecting the non-std as the low inserting speed
-static int g_non_std_chr_det = 0;
-#endif
 //zfradd0118e
 
 CHARGER_TYPE mt_charger_type_detection(void)
@@ -2667,37 +2655,6 @@ CHARGER_TYPE mt_charger_type_detection(void)
 #endif
 	}
 	//zfradd0118s
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		//ljj add for detecting the non-std as the low inserting speed
-	if (BMT_status.charger_type == NONSTANDARD_CHARGER)
-	{
-		battery_charging_control(CHARGING_CMD_GET_CHARGER_TYPE, &CHR_Type_num);
-		BMT_status.charger_type = CHR_Type_num;	
-		battery_log(BAT_LOG_CRTI, "[ljj-non]------g_non_std_chr_det = %d, CHR_Type_num = %d\r\n",
-			    g_non_std_chr_det,CHR_Type_num);	
-#if defined(CONFIG_MTK_KERNEL_POWER_OFF_CHARGING)
-#if defined(CONFIG_MTK_PUMP_EXPRESS_SUPPORT) || defined(CONFIG_MTK_PUMP_EXPRESS_PLUS_SUPPORT)
-		/*if (BMT_status.UI_SOC2 == 100) {
-			BMT_status.bat_charging_state = CHR_BATFULL;
-			BMT_status.bat_full = KAL_TRUE;
-			g_charging_full_reset_bat_meter = KAL_TRUE;
-		}*/
-
-		if (g_battery_soc_ready == KAL_FALSE) {
-			if (BMT_status.nPercent_ZCV == 0)
-				battery_meter_initial();
-
-			BMT_status.SOC = battery_meter_get_battery_percentage();
-		}
-
-		if (BMT_status.bat_vol > 0)
-			mt_battery_update_status();
-
-#endif
-#endif	
-//end ljj	
-	}
-#endif
 	//zfradd0118e
 #endif
 	mutex_unlock(&charger_type_mutex);
@@ -2766,18 +2723,6 @@ static void mt_battery_charger_detect_check(void)
 			}
 		}
 		//zfradd0118s
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		//ljj add for detecting the non-std as the low inserting speed 
-		if ((BMT_status.charger_type == NONSTANDARD_CHARGER)&&(g_non_std_chr_det < 6))//ingcluing about 30s slow inserting
-		{
-			g_non_std_chr_det++;
-			mt_charger_type_detection();
-			if ((BMT_status.charger_type == STANDARD_HOST)
-			    || (BMT_status.charger_type == CHARGING_HOST)) {
-				mt_usb_connect();
-			}
-		}
-#endif
 		//zfradd0118e
 #endif
 
@@ -2812,10 +2757,6 @@ static void mt_battery_charger_detect_check(void)
 #endif /* CONFIG_TCPC_CLASS */
 
 //zfradd0118s
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		//ljj add for detecting the non-std as the low inserting speed 
-		g_non_std_chr_det = 0;
-#endif
 //zfradd0118e
 		wake_unlock(&battery_suspend_lock);
 
@@ -3826,11 +3767,7 @@ static int __batt_init_cust_data_from_dt(void)
 
 	/* check customer setting */
 	//np = of_find_compatible_node(NULL, NULL, "mediatek,battery");//ori
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-	np = of_find_compatible_node(NULL, NULL, "mediatek,bat_meter");//zfr1011 modify
-#else
 	np = of_find_compatible_node(NULL, NULL, "mediatek,battery");//ori
-#endif
 	if (!np) {
 		battery_log(BAT_LOG_CRTI, "Failed to find device-tree node: bat_comm\n");
 		return -ENODEV;

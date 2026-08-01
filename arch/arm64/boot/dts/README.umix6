@@ -1,37 +1,37 @@
-Umix6 (SHIFT6m) appended device tree
-=====================================
+Umix6 appended device tree
+===========================
 
 Umix6 boots from a kernel image with one complete device tree appended to
 Image.gz.  It does not use a separate odmdtbo image during recovery boot.
 
 The source tree already supports this layout:
 
-* SHIFT6m_mt6797.dts contains the MT6797 base device tree.
-* SHIFT6m.dts includes that base when CONFIG_MTK_DTBO_FEATURE is disabled,
-  then applies the SHIFT6m/Umix6 board nodes and overrides.
+* ble6797_6m_n_mt6797.dts contains the MT6797 base device tree.
+* ble6797_6m_n.dts includes that base when CONFIG_MTK_DTBO_FEATURE is disabled,
+  then applies the Umix6 board nodes and overrides.
 
-SHIFT6m_defconfig and SHIFT6m_debug_defconfig therefore select SHIFT6m.dtb as
-the appended DTB and disable CONFIG_MTK_DTBO_FEATURE.  Do not append
-SHIFT6m_mt6797.dtb alone, and do not concatenate SHIFT6m_mt6797.dtb and the
-SHIFT6m overlay as two independent FDT blobs.
+ble6797_6m_n_defconfig therefore selects ble6797_6m_n.dtb as the appended DTB
+and disables CONFIG_MTK_DTBO_FEATURE.  Do not append ble6797_6m_n_mt6797.dtb
+alone, and do not concatenate the base and board device trees as independent
+FDT blobs.
 
 Build
 -----
 
 	make O=<out> ARCH=arm64 CROSS_COMPILE=aarch64-linux-android- \
-		SHIFT6m_defconfig
+		ble6797_6m_n_defconfig
 	make O=<out> ARCH=arm64 CROSS_COMPILE=aarch64-linux-android- \
 		-j8 Image.gz-dtb dtbs
 
 The expected components are:
 
 	<out>/arch/arm64/boot/Image.gz
-	<out>/arch/arm64/boot/dts/SHIFT6m.dtb
+	<out>/arch/arm64/boot/dts/ble6797_6m_n.dtb
 	<out>/arch/arm64/boot/Image.gz-dtb
 
-Image.gz-dtb must be exactly Image.gz followed by SHIFT6m.dtb.  Decompile or
-query the appended DTB when validating a build.  At minimum, the complete tree
-must retain:
+Image.gz-dtb must be exactly Image.gz followed by ble6797_6m_n.dtb.  Decompile
+or query the appended DTB when validating a build.  At minimum, the complete
+tree must retain:
 
 * both MT6797 DSI controllers and the dual-DSI panel configuration;
 * the Elan controller at I2C4 address 0x10;

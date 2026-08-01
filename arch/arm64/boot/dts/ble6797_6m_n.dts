@@ -2014,7 +2014,7 @@ status = "okay";
 };
 
 /*
- * cust_eint.dtsi uses the original SHIFT6m touch IRQ (GPIO90).  The Umix6 factory
+ * The inherited DCT data uses touch IRQ GPIO90.  The Umix6 factory
  * runtime DT and kernel both use GPIO85 / falling edge.
  */
 &touch {

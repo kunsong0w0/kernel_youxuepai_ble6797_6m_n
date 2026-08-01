@@ -40,27 +40,6 @@
 #define FG_METER_RESISTANCE	0
 
 /* Qmax for battery  */
-#if defined(CONFIG_SHIFT5ME_PROJECT) 
-	#define Q_MAX_POS_50	2438	//4188//4186
-	#define Q_MAX_POS_25	2472	//4231//4284
-	#define Q_MAX_POS_0		2475	//4208//4257
-	#define Q_MAX_NEG_10	2476	//4306//4270
-
-	#define Q_MAX_POS_50_H_CURRENT	2423//4151
-	#define Q_MAX_POS_25_H_CURRENT	2454//4262
-	#define Q_MAX_POS_0_H_CURRENT	2236//4101
-	#define Q_MAX_NEG_10_H_CURRENT	1798//3321
-#elif defined(CONFIG_SHIFT6M_PROJECT)
-	#define Q_MAX_POS_50	4088	//4188//4186
-	#define Q_MAX_POS_25	4131	//4231//4284
-	#define Q_MAX_POS_0		4108	//4208//4257
-	#define Q_MAX_NEG_10	4206	//4306//4270
-
-	#define Q_MAX_POS_50_H_CURRENT	4166//4151
-	#define Q_MAX_POS_25_H_CURRENT	4205//4262
-	#define Q_MAX_POS_0_H_CURRENT	3967//4101
-	#define Q_MAX_NEG_10_H_CURRENT	3277//3321
-#else
 	#define Q_MAX_POS_50   2910
 	#define Q_MAX_POS_25   2737
 	#define Q_MAX_POS_0    1999
@@ -71,7 +50,6 @@
 	#define Q_MAX_POS_0_H_CURRENT  1959
 	#define Q_MAX_NEG_10_H_CURRENT 780
 
-#endif
 
 /* Discharge Percentage */
 #define OAM_D5	1		/*  1 : D5,   0: D2*/
@@ -92,15 +70,11 @@
 #define OCV_BOARD_COMPESATE	0 /*mV */
 #define R_FG_BOARD_BASE	1000
 #define R_FG_BOARD_SLOPE	1000 /*slope*/
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-	#define CAR_TUNE_VALUE	117 
-#else
 	#if defined(CONFIG_MTK_PMIC_CHIP_MT6353)
 		#define CAR_TUNE_VALUE	101    /*1.00 */
 	#else
 		#define CAR_TUNE_VALUE	118    /*1.00 */
 	#endif
-#endif
 
 /* HW Fuel gague  */
 #define CURRENT_DETECT_R_FG	10  /*1mA*/

@@ -90,9 +90,6 @@
 #endif
 
 //lcy add
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-extern void speaker_pa_enable(bool on);
-#endif
 /* static function declaration */
 static bool AudioPreAmp1_Sel(int Mul_Sel);
 static bool GetAdcStatus(void);
@@ -2352,13 +2349,6 @@ static void Ext_Speaker_Amp_Change(bool enable)
 #ifndef CONFIG_MTK_SPEAKER
 
 //lcy add spaeker pa on
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-      speaker_pa_enable(1);
-      udelay(10);
-      speaker_pa_enable(0);
-      udelay(10);
-      speaker_pa_enable(1);
-#endif
 
 #ifndef MT6755_AW8736_REWORK
 		AudDrv_GPIO_EXTAMP_Select(false, 3);
@@ -2400,9 +2390,6 @@ static void Ext_Speaker_Amp_Change(bool enable)
 		pr_debug("Ext_Speaker_Amp_Change OFF+\n");
 #ifndef CONFIG_MTK_SPEAKER
 //lcy add spaeker pa off
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-      speaker_pa_enable(0);
-#endif
 
 #ifndef MT6755_AW8736_REWORK
 		AudDrv_GPIO_EXTAMP_Select(false, 3);

@@ -191,12 +191,6 @@
 #define S5K2P8_SENSOR_ID                        0x2108
 #define S5K3P3_SENSOR_ID                        0x3103
 #define S5K3P3SX_SENSOR_ID                      0x3103
-#ifdef CONFIG_SHIFT6M_PROJECT
-#define S5K3P8_SENSOR_ID                        0x3109
-#elif defined(CONFIG_SHIFT5ME_PROJECT)
-#define S5K3P8_SENSOR_ID                        0x3108
-#define S5K3P9SX_SENSOR_ID                      0x3109
-#endif
 #define S5K3P8STECH_SENSOR_ID                   0xf3108
 #define S5K3M2_SENSOR_ID                        0x30D2
 #define S5K4E6_SENSOR_ID                        0x4e60

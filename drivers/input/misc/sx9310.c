@@ -650,12 +650,6 @@ static int initialize(psx93XX_t this)
 		
 		
 		sx9310_reg_init(this);
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		write_register(this, sx9310_CPS_CTRL0_REG, 0x51);//shift5me and shift6m only use cs0 ; hzn
-		write_register(this, sx9310_CPS_CTRL8_REG, 0x98);//range = 10mm			; hzn
-		write_register(this, sx9310_IRQ_ENABLE_REG, 0x70);//compensation interrupt	//; pxs_add 20180312
-		
-#endif
 		write_register(this, sx9310_IRQSTAT_REG, 0xff);//calibrate when boot up
 		msleep(300); /* make sure everything is running */
 		manual_offset_calibration(this);
