@@ -263,7 +263,6 @@ static int iWriteData(unsigned int  ui4_offset, unsigned int  ui4_length, unsign
 */
 
 #if 1
-//#if defined(CONFIG_SHIFT6M_PROJECT)  //pxs_add 20171024
 //pxs_add
 
 static int otp_flag=0;

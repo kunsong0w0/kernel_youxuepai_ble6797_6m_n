@@ -98,9 +98,6 @@ static unsigned long timer_pos;
 #define LONG_PWRKEY_PRESS_TIME_US       1000000 /*500ms */
 #endif
 
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-extern void ktd2037_turn_off_all_leds(void);//mly
-#endif
 /*****************************************************************************
  * PMIC extern function
  ******************************************************************************/
@@ -299,9 +296,6 @@ void chrdet_int_handler(void)
 		if (boot_mode == KERNEL_POWER_OFF_CHARGING_BOOT
 		    || boot_mode == LOW_POWER_OFF_CHARGING_BOOT) {
 			PMICLOG("[chrdet_int_handler] Unplug Charger/USB\n");
-		#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-			 ktd2037_turn_off_all_leds();
-		#endif
 			mt_power_off();
 		}
 	}

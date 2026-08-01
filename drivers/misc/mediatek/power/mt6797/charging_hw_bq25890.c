@@ -303,11 +303,7 @@ static int charging_hw_init(void *data)
 /*K.S. way here*/
 #endif
 #endif
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-	swch_en_gpio_set(1);
-#else
 	mt_set_gpio_dir((254 | 0x80000000), 1);
-#endif
 	return status;
 }
 
@@ -334,18 +330,10 @@ static int charging_enable(void *data)
 	unsigned int enable = *(unsigned int *) (data);
 
 	if (KAL_TRUE == enable) {
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		//ljj add //zfr0920
-		swch_en_gpio_set(1);
-#endif
 		/* bq25890_config_interface(bq25890_CON3, 0x1, 0x1, 4); //enable charging */
 		bq25890_set_en_hiz(0x0);
 		bq25890_chg_en(enable);
 	} else {
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-		//ljj add //zfr0920
-		swch_en_gpio_set(0);
-#endif
 		/* bq25890_config_interface(bq25890_CON3, 0x0, 0x1, 4); //enable charging */
 		bq25890_chg_en(enable);
 		if (charging_get_error_state())
@@ -525,7 +513,6 @@ static int charging_get_charger_det_status(void *data)
 	battery_log(BAT_LOG_CRTI, "chr exist for fpga\n");
 #else
 //8.0ori	*(kal_bool *) (data) = pmic_get_register_value(MT6351_PMIC_RGS_CHRDET);
-//shift6m 7.0	*(kal_bool *) (data) = pmic_get_register_value_nolock(MT6351_PMIC_RGS_CHRDET);
 	*(kal_bool *) (data) = pmic_get_register_value(MT6351_PMIC_RGS_CHRDET);
 #endif
 	return status;
@@ -1035,12 +1022,7 @@ static int charging_sw_init(void *data)
 
 	/*CV mode */
 	//ori bq25890_config_interface(bq25890_CON6, 0x20, 0x3F, 2);	/* VREG=CV 4.352V (default 4.208V) */
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-//		bq25890_config_interface(bq25890_CON6, 0x24, 0x3F, 2);	/* VREG=CV 4.416V (default 4.208V) */
-		bq25890_config_interface(bq25890_CON6, 0x23, 0x3F, 2);	/* VREG=CV 4.400V (default 4.208V) */
-#else
 		bq25890_config_interface(bq25890_CON6, 0x20, 0x3F, 2);	/* VREG=CV 4.352V (default 4.208V) */
-#endif
 	/* upmu_set_rg_vcdt_hv_en(0); */
 
 	/* The following setting is moved from HW_INIT */

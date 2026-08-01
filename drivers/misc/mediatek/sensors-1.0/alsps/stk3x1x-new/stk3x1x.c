@@ -5112,11 +5112,6 @@ static int als_get_data(int* value, int* status)
 	}
 	else
 	{
-#if defined(CONFIG_SHIFT5ME_PROJECT) || defined(CONFIG_SHIFT6M_PROJECT)
-//hanzening add for aal               
-        *value = obj->als;
-//end
-#else
 		if(obj->als < 3)
 		{
 			obj->als_last = obj->als;
@@ -5131,7 +5126,6 @@ static int als_get_data(int* value, int* status)
 		{
 			*value = stk3x1x_get_als_value(obj, obj->als_last);
 		}					
-#endif
 	
 		*status = SENSOR_STATUS_ACCURACY_MEDIUM;
 	}
@@ -5244,9 +5238,6 @@ static int stk3x1x_i2c_probe(struct i2c_client *client, const struct i2c_device_
 	//struct device_node *node = NULL;
 	//struct hwmsen_object obj_ps, obj_als;
 	int err = 0;
-#if defined(CONFIG_SHIFT5ME_PROJECT)
-	u8 PID_value;
-#endif
 	struct als_control_path als_ctl={0};
 	struct als_data_path als_data={0};
 	struct ps_control_path ps_ctl={0};
@@ -5356,24 +5347,7 @@ static int stk3x1x_i2c_probe(struct i2c_client *client, const struct i2c_device_
 	obj->ps_tune0_delay = ns_to_ktime(60 * NSEC_PER_MSEC);
 	obj->ps_tune0_timer.function = stk_ps_tune0_timer_func;
 #endif
-#if defined(CONFIG_SHIFT6M_PROJECT)
-	obj->als_correct_factor = 275;		 
-#elif defined(CONFIG_SHIFT5ME_PROJECT)
-    err = stk3x1x_master_recv(client, STK_PDT_ID_REG, &PID_value, 0x01);
-	if(err < 0)
-	{
-	    APS_DBG("error: %d\n", err);
-	    return -EFAULT;
-	}
-        if (PID_value == 0x12) {	 
-	    obj->als_correct_factor = 125;
-        }
-        else {
-            obj->als_correct_factor = 220;
-        }
-#else
      obj->als_correct_factor = 1000;
-#endif		
 	if((err = stk3x1x_init_client(client)))
 	{
 		goto exit_init_failed;

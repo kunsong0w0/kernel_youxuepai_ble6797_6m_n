@@ -31,19 +31,6 @@ config TOUCHSCREEN_MTK_ELAN_KTF
 	  touchscreen driver. This is used by the Umix6 EKTF5512C
 	  controller at I2C address 0x10.
 
-source "drivers/input/touchscreen/mediatek/focaltech_touch/Kconfig"
-
-config TOUCHSCREEN_MTK_FOCALTECH_TS
-	bool "FOCALTECH_TS for Mediatek package"
-	default n
-	help
-	  Say Y here if you have FOCALTECH_TS touch panel.
-
-	  If unsure, say N.
-
-	  To compile this dirver as a module, choose M here: the
-	  module will be called.
-	  
 source "drivers/input/touchscreen/mediatek/synaptics_dsx/Kconfig"
 
 config TOUCHSCREEN_SYNAPTICS_DSX

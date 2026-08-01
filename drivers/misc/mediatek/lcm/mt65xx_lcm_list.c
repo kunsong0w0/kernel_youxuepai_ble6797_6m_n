@@ -37,12 +37,6 @@ LCM_DRIVER *lcm_driver_list[] = {
 #if defined(P097PFGAH1_QXGA_DSI_VDO)
     &p097pfgah1_qxga_dsi_vdo_lcm_drv,
 #endif
-#if defined(FT8716_FHD_DSI_CMD_SHIFT5ME)
-	&ft8716_fhd_dsi_cmd_shift5me_lcm_drv,
-#endif
-#if defined(RM67195_FHD_DSI_CMD_SHIFT6M)
-	&rm67195_fhd_dsi_cmd_shift6m_lcm_drv,
-#endif
 #if defined(OTM1284A_HD720_DSI_VDO_TM)
 	&otm1284a_hd720_dsi_vdo_tm_lcm_drv,
 #endif
@@ -1050,9 +1044,6 @@ LCM_DRIVER *lcm_driver_list[] = {
 };
 
 unsigned char lcm_name_list[][128] = {
-#if defined(FT8716_FHD_DSI_CMD_SHIFT5ME)
-	"ft8716_fhd_dsi_cmd_shift5me",
-#endif
 #if defined(HX8392A_DSI_CMD)
 	"hx8392a_dsi_cmd",
 #endif

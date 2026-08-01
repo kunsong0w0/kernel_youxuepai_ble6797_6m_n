@@ -1001,7 +1001,7 @@
 			interrupts = <GIC_SPI 179 IRQ_TYPE_EDGE_FALLING>;
 		};
 
-		bat_metter {
+		bat_metter: bat_metter {
 			compatible = "mediatek,bat_meter";
 			/* cust_charging.h */
 			/* stop charging while in talking mode */
@@ -4076,11 +4076,6 @@
 			compatible = "mediatek,lcm_gpio";
 		};
 
-       /* speaker pa by lcy*/
-                speaker_pa: speaker_pa@ {
-			compatible = "mediatek,speaker_pa";
-		};
-	/*add end lcy*/
 /*added for sar sensor*/
 	IRQ_SAR: sar@ {
 		compatible = "mediatek,SAR";
@@ -4090,10 +4085,6 @@
 		compatible = "mediatek, IRQ_SAR-eint";
 	};
 /*end sar*/
-		fpc1145: fpc {
-			compatible = "mediatek,fpc1145";
-		};
-
 		usbphy0:usbphy@0 {
 			compatible = "usb-nop-xceiv";
 		};
@@ -4179,24 +4170,9 @@
 			compatible = "mediatek,gps_emi-v1";
 		};
 
-		nfc:nfcC@0 {
-			compatible = "mediatek,nfc-gpio-v2";
-			gpio-ven = <136>;
-			gpio-eint = <140>;
-			gpio-irq = <137>;
-		};
-
-		irq_nfc: irq_nfc1@ {
-			compatible = "mediatek,irq_nfc-eint";
-		};
-
 		dsi_te: dsi_te {
 			compatible = "mediatek, dsi_te-eint";
 			status = "disabled";
-		};
-
-		goodix_fp: fingerprint@ {
-			compatible = "mediatek,goodix-fp";
 		};
 
 		ccci_util_cfg {
