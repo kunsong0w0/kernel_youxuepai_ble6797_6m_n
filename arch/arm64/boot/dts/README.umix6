@@ -1,6 +1,26 @@
 Umix6 appended device tree
 ===========================
 
+Provenance
+----------
+
+This Umix6 board support is based on Siluxsept/kernel_shift_mt6797
+branch r11.1 (commit 2c987ae46044600cb421ef4961164ba9ff5c7eec).  The
+Umix6 board nodes and drivers were restored and adapted on top of that
+baseline.  Full kernel provenance is documented in the repository root
+README.md.
+
+The P097PFGAH1 panel driver was recreated during bring-up from
+configuration and behavior observed in the stock kernel and LK, with
+the DIO5632 datasheet used to confirm register settings.  An early
+pre-Git implementation referenced the upstream panel-innolux-p079zca.c
+DRM panel driver; it was subsequently substantially reworked for the
+MediaTek LCM framework and this board.
+
+SHIFT board-specific pieces were removed or replaced during bring-up:
+the SHIFT5me and SHIFT6m device-tree targets, the SHIFT5me FocalTech
+touch driver, and residual SHIFT display and LED data.
+
 Umix6 boots from a kernel image with one complete device tree appended to
 Image.gz.  It does not use a separate odmdtbo image during recovery boot.
 
