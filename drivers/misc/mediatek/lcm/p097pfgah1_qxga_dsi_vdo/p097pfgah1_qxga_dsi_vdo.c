@@ -1,12 +1,20 @@
 /*
- * Copyright (C) 2020 YOUXUEPAI
+ * P097PFGAH1 QXGA DSI panel support for UMIX6.
  *
- * LCM Driver for Innolux P097PFGAH1 QXGA (1536x2048) DSI Video Mode Panel
- * Platform: MT6797 (Helio X27)
- * Kernel: 3.18
+ * Recreated during the UMIX6 kernel bring-up using configuration
+ * and behavior observed in the stock kernel and LK, with reference
+ * to the DIO5632 datasheet.
  *
- * v4 evolves current_v3. Evidence priority used here:
- *   kernel.elf > lk.bin > DIO5632 V1.3 PDF > current_v3.
+ * An early pre-Git implementation referenced the upstream
+ * panel-innolux-p079zca.c DRM panel driver. The implementation was
+ * subsequently substantially reworked for the MediaTek LCM
+ * framework and the UMIX6 board.
+ *
+ * Platform: MT6797 (Helio X27), Linux 3.18.
+ * Evidence priority used here:
+ *   kernel.elf > lk.bin > DIO5632 V1.3 PDF > pre-Git v3 implementation.
+ *
+ * See README.umix6 for provenance details.
  */
 
 #ifndef BUILD_LK
