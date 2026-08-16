@@ -182,7 +182,6 @@ static int elan_i2c_recv_data(struct i2c_client *client, uint8_t *buf, uint8_t l
  */
 #define GPIO_CTP_EINT_PIN 847
 #define SYSFS_MAX_LEN 100
-static unsigned int gPrint_point = 0;
 static int boot_normal_flag=1;
 static int debug = DEBUG_TRACE;
 #define touch_debug(level, ...) \
@@ -2326,9 +2325,6 @@ static void elan_ktf_ts_report_data(struct i2c_client *client, uint8_t *buf)
                     input_report_abs(idev, ABS_MT_PRESSURE, pressure_size);
                     input_report_abs(idev, ABS_MT_POSITION_X, x);
                     input_report_abs(idev, ABS_MT_POSITION_Y, y);
-                    if(unlikely(gPrint_point))
-                        touch_debug(DEBUG_INFO, "[elan] finger id=%d x=%d y=%d size=%d press=%d \n", i, x, y, touch_size, pressure_size);
-					printk("[elan] finger id=%d x=%d y=%d size=%d press=%d \n", i, x, y, touch_size, pressure_size);
                 }
             }
             mTouchStatus[i] = active;
@@ -2437,10 +2433,6 @@ static void elan_ktf_ts_report_data(struct i2c_client *client, uint8_t *buf)
 	//	else{
 	//		input_mt_sync(idev);
 	//	}
-        if(unlikely(gPrint_point)) {
-            touch_debug(DEBUG_INFO, "[elan pen] %x %x %x %x %x %x %x %x \n", buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7]);
-            touch_debug(DEBUG_INFO, "[elan] x=%d y=%d p=%d \n", x, y, p);
-        }
             //touch_debug(DEBUG_INFO, "[elan pen] x=%d y=%d p=%d \n", x, y, p);
         if (pen_down == 0) {
 				ELAN_DEBUG("[elan] ALL Finger Up\n");
@@ -2602,7 +2594,6 @@ static void elan_ktf_ts_report_data(struct i2c_client *client, uint8_t *buf)
         input_sync(idev);
         break ;
     case IamAlive_PKT:
-        touch_debug(DEBUG_TRACE,"%x %x %x %x\n",buf[0],buf[1],buf[2],buf[3]);
         break;
     case HELLO_PKT:
         printk("[elan] %s: Report Hello packet: %x %x %x %x\n",__func__, buf[0],buf[1],buf[2],buf[3]);

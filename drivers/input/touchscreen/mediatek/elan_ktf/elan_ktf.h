@@ -14,7 +14,7 @@
 #define FW_ADDR					L2500_ADDR
 extern struct tpd_device *tpd;
 
-#define ELAN_DEBUG_ON    1
+#define ELAN_DEBUG_ON    0
 
 #define ELAN_INFO(fmt,arg...)           printk("<<-ELAN-INFO->> "fmt"\n",##arg)
 #define ELAN_ERROR(fmt,arg...)          printk("<<-ELAN-ERROR->> "fmt"\n",##arg)
