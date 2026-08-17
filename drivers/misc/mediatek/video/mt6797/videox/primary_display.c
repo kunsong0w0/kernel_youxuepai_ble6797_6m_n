@@ -3431,6 +3431,29 @@ done:
 
 	dst_module = _get_dst_module_by_lcm(pgc->plcm);
 	_primary_path_unlock(__func__);
+
+	if (pgc->state == DISP_ALIVE && pgc->plcm != NULL &&
+	    pgc->plcm->drv != NULL && pgc->plcm->drv->name != NULL &&
+	    strcmp(pgc->plcm->drv->name, "p097pfgah1_qxga_dsi_vdo") == 0 &&
+	    pgc->plcm->params != NULL &&
+	    pgc->plcm->params->lcm_if == LCM_INTERFACE_DSI_DUAL &&
+	    pgc->plcm->params->width == 1536 &&
+	    pgc->plcm->params->height == 2048 &&
+	    pgc->plcm->params->dsi.mode == SYNC_EVENT_VDO_MODE &&
+	    pgc->plcm->params->dsi.LANE_NUM == LCM_FOUR_LANE &&
+	    pgc->plcm->params->dsi.ufoe_enable &&
+	    pgc->plcm->params->dsi.ufoe_params.lr_mode_en &&
+	    pgc->plcm->params->dsi.PLL_CLOCK == 465) {
+		unsigned int takeover_pll = pgc->plcm->params->dsi.PLL_CLOCK;
+		int takeover_ret;
+
+		DISPCHECK("[COLD_HANDOFF] detected, requested PLL_CLOCK=%u\n",
+			  takeover_pll);
+		DISPCHECK("[COLD_HANDOFF] PHY takeover start\n");
+		takeover_ret = primary_display_mipi_clk_change(takeover_pll);
+		DISPCHECK("[COLD_HANDOFF] PHY takeover result ret=%d PLL_CLOCK=%u\n",
+			  takeover_ret, takeover_pll);
+	}
 	return ret;
 }
 

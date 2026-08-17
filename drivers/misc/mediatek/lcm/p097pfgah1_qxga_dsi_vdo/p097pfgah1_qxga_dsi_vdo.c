@@ -275,7 +275,7 @@ static void lcm_get_params(LCM_PARAMS *params)
     params->dsi.horizontal_frontporch = 200;
     params->dsi.horizontal_active_pixel = FRAME_WIDTH;
 
-    params->dsi.PLL_CLOCK = 400;
+    params->dsi.PLL_CLOCK = 465;
 
     params->physical_width = 147;
     params->physical_height = 197;
