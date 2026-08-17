@@ -3446,6 +3446,7 @@ done:
 	    pgc->plcm->params->dsi.PLL_CLOCK == 465) {
 		unsigned int takeover_pll = pgc->plcm->params->dsi.PLL_CLOCK;
 		int takeover_ret;
+		unsigned int old_lcm_fps = pgc->lcm_fps;
 
 		DISPCHECK("[COLD_HANDOFF] detected, requested PLL_CLOCK=%u\n",
 			  takeover_pll);
@@ -3453,6 +3454,11 @@ done:
 		takeover_ret = primary_display_mipi_clk_change(takeover_pll);
 		DISPCHECK("[COLD_HANDOFF] PHY takeover result ret=%d PLL_CLOCK=%u\n",
 			  takeover_ret, takeover_pll);
+		if (takeover_ret == 0) {
+			pgc->lcm_fps = 6000;
+			DISPCHECK("[COLD_HANDOFF] refresh metadata %u -> %u\n",
+				  old_lcm_fps, pgc->lcm_fps);
+		}
 	}
 	return ret;
 }
