@@ -513,7 +513,7 @@ static int mtkfb_pan_display_impl(struct fb_var_screeninfo *var, struct fb_info 
 		session_input->config_layer_num++;
 	}
 	ret = primary_display_config_input_multiple(session_input);
-	ret = primary_display_trigger(true, NULL, 0);
+	ret = primary_display_trigger(false, NULL, 0);
 
 	kfree(session_input);
 	return ret;
