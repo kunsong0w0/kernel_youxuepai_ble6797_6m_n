@@ -147,8 +147,7 @@ firmware arrays; they are retained as inherited from r11.1.
 
 ## Companion repositories
 
-Related tree types (planned/related; repository names to be confirmed
-separately):
+Related repositories:
 
-- Android device tree
-- Proprietary vendor tree
+- [Android device tree](https://github.com/kunsong0w0/android_device_youxuepai_ble6797_6m_n/tree/lineage-14.1)
+- [Proprietary vendor tree](https://github.com/kunsong0w0/proprietary_vendor_youxuepai_ble6797_6m_n/tree/lineage-14.1)
